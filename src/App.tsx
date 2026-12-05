@@ -19,18 +19,24 @@ import NotFound from "./pages/NotFound";
 import EndOfWatch from "./pages/EndOfWatch";
 import SeptemberRemembrance from "./pages/SeptemberRemembrance";
 import Movember from "./pages/Movember";
+import ChristmasDecorations from "./components/ChristmasDecorations";
+import { isChristmasPeriod } from "./lib/christmas";
 
 const queryClient = new QueryClient();
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="lssd-theme">
-        <LocalizationProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <div className="flex min-h-screen flex-col bg-background">
+const App = () => {
+  const showChristmasDecorations = isChristmasPeriod();
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="lssd-theme">
+          <LocalizationProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+            <div className={`flex min-h-screen flex-col bg-background${showChristmasDecorations ? " christmas-site" : ""}`}>
+              {showChristmasDecorations && <ChristmasDecorations />}
               <Navigation />
               <div className="flex-1">
                 <Routes>
@@ -51,11 +57,12 @@ const App = () => (
               </div>
               <Footer />
             </div>
-          </BrowserRouter>
-        </LocalizationProvider>
-      </ThemeProvider>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+            </BrowserRouter>
+          </LocalizationProvider>
+        </ThemeProvider>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;

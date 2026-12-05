@@ -193,3 +193,192 @@ All colors MUST be HSL - Sheriff department branding with dark greens, beige, br
     @apply bg-background text-foreground;
   }
 }
+
+.christmas-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: -12vh;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+  animation-name: christmas-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.christmas-decorations {
+  pointer-events: none;
+}
+
+.christmas-light-string {
+  position: fixed;
+  top: 62px;
+  left: 0;
+  z-index: 49;
+  width: 100%;
+  height: 18px;
+  border-top: 3px solid hsl(120 25% 18%);
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.25));
+}
+
+.christmas-light {
+  position: absolute;
+  top: -1px;
+  width: 9px;
+  height: 13px;
+  border: 1px solid rgba(15, 23, 42, 0.45);
+  border-radius: 50% 50% 55% 55%;
+  box-shadow: 0 0 7px 2px var(--light-color);
+  transform-origin: 50% -2px;
+  animation: christmas-light-flicker 2.4s ease-in-out infinite alternate;
+}
+
+.christmas-light::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 2px;
+  width: 3px;
+  height: 4px;
+  border-radius: 1px;
+  background: hsl(35 20% 25%);
+}
+
+.christmas-corner {
+  position: fixed;
+  top: 64px;
+  z-index: 48;
+  width: 118px;
+  height: 92px;
+  filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.22));
+}
+
+.christmas-corner-left {
+  left: 0;
+  transform: rotate(-4deg);
+}
+
+.christmas-corner-right {
+  right: 0;
+  transform: scaleX(-1) rotate(-4deg);
+}
+
+.christmas-pine-cluster {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  width: 112px;
+  height: 38px;
+  border-radius: 0 0 90% 20%;
+  background:
+    radial-gradient(ellipse at 15% 35%, hsl(120 35% 22%) 0 28%, transparent 29%),
+    radial-gradient(ellipse at 38% 28%, hsl(120 38% 27%) 0 30%, transparent 31%),
+    radial-gradient(ellipse at 61% 38%, hsl(120 35% 20%) 0 30%, transparent 31%),
+    radial-gradient(ellipse at 84% 22%, hsl(120 40% 29%) 0 28%, transparent 29%);
+  transform: rotate(5deg);
+}
+
+.christmas-bow {
+  position: absolute;
+  top: 24px;
+  left: 32px;
+  width: 46px;
+  height: 28px;
+}
+
+.christmas-bow::before,
+.christmas-bow::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 23px;
+  border: 4px solid hsl(0 72% 48%);
+  background: hsl(0 68% 43%);
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.18);
+}
+
+.christmas-bow::before {
+  left: 0;
+  border-radius: 70% 30% 60% 40%;
+  transform: rotate(18deg);
+}
+
+.christmas-bow::after {
+  right: 0;
+  border-radius: 30% 70% 40% 60%;
+  transform: rotate(-18deg);
+}
+
+.christmas-ornament {
+  position: absolute;
+  top: 52px;
+  left: 48px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: hsl(45 90% 58%);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28), inset -3px -3px 5px rgba(148, 93, 5, 0.22);
+}
+
+.christmas-ornament::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 5px;
+  width: 6px;
+  height: 7px;
+  border-radius: 2px;
+  background: hsl(35 25% 25%);
+}
+
+.christmas-site nav {
+  border-bottom-color: hsl(0 65% 42% / 0.55);
+  box-shadow: 0 3px 18px hsl(0 65% 42% / 0.12);
+}
+
+.christmas-site section.relative {
+  border-bottom: 4px solid hsl(0 65% 42%);
+  box-shadow: inset 0 0 0 4px hsl(45 75% 55% / 0.12);
+}
+
+.christmas-site footer {
+  border-top: 3px solid hsl(0 65% 42%);
+  background-image: linear-gradient(90deg, hsl(0 65% 42%) 0%, hsl(120 25% 20%) 18%, hsl(120 25% 20%) 82%, hsl(0 65% 42%) 100%);
+}
+
+@keyframes christmas-light-flicker {
+  0%, 35% {
+    filter: brightness(0.78);
+  }
+  55%, 100% {
+    filter: brightness(1.35);
+  }
+}
+
+@keyframes christmas-snowfall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--snow-drift), 55vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snowfall {
+    display: none;
+  }
+}
