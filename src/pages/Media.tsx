@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,11 @@ import {
   ChevronRight
 } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  PRESS_RELEASE_IMAGE_BUCKET,
+} from "@/lib/supabase";
 // Utility funkce pro ikony a barvy typů assetů
 function getIcon(type: string) {
   switch (type) {
@@ -67,7 +73,7 @@ type GalleryImage = {
 const Media = () => {
   const { t } = useLocalization();
 
-  const pressReleases: PressRelease[] = [
+  const staticPressReleases: PressRelease[] = [
     {
       date: "2026-12-24",
       title: "Tisková zpráva: Vánoční přání svátky klidu, míru a bezpečí",
@@ -562,7 +568,39 @@ Los Santos Sheriff's Department
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [fullscreenImageIndex, setFullscreenImageIndex] = useState<number | null>(null);
   const [activeImageGallery, setActiveImageGallery] = useState<GalleryImage[] | null>(null);
+  const [onlinePressReleases, setOnlinePressReleases] = useState<PressRelease[]>([]);
+  const [pressReleaseLoadError, setPressReleaseLoadError] = useState(false);
   const fullscreenImage = fullscreenImageIndex === null ? null : activeImageGallery?.[fullscreenImageIndex];
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    let active = true;
+    client
+      .from("media_press_releases")
+      .select("date, title, excerpt, category, content, author, image_paths")
+      .eq("status", "published")
+      .order("date", { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setPressReleaseLoadError(true);
+          return;
+        }
+        setOnlinePressReleases((data ?? []).map((release) => ({
+          ...release,
+          images: (release.image_paths ?? []).map((path) =>
+            client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
+          ),
+        })) as PressRelease[]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const getReleaseGallery = (release: PressRelease): GalleryImage[] =>
     release.sections
@@ -580,6 +618,8 @@ Los Santos Sheriff's Department
   };
 
   // Zobrazit pouze první 3 nebo všechny podle stavu
+  const pressReleases = [...onlinePressReleases, ...staticPressReleases]
+    .sort((first, second) => second.date.localeCompare(first.date));
   const visibleReleases = showAll ? pressReleases : pressReleases.slice(0, 3);
 
   return (
@@ -610,9 +650,17 @@ Los Santos Sheriff's Department
             <p className="text-muted-foreground max-w-2xl mx-auto">
               Sledujte aktuální zprávy a novinky Los Santos Sheriff's Department.
             </p>
+            <Button asChild variant="link" className="mt-2">
+              <Link to="/media-admin">Přihlášení redakce</Link>
+            </Button>
           </div>
 
           <div className="max-w-4xl mx-auto">
+            {pressReleaseLoadError && (
+              <p role="alert" className="mb-4 text-center text-sm text-destructive">
+                Online tiskové zprávy se nepodařilo načíst. Zkuste stránku později obnovit.
+              </p>
+            )}
             <div className="space-y-6">
               {visibleReleases.map((release, index) => {
                 const releaseGallery = getReleaseGallery(release);

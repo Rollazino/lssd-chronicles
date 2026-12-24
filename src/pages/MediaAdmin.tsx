@@ -1,0 +1,813 @@
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import { ArrowLeft, Check, Clock3, Eye, LogOut, Pencil, Send, Trash2, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  PRESS_RELEASE_IMAGE_BUCKET,
+  type MediaPressRelease,
+} from "@/lib/supabase";
+
+type MediaAdminProps = {
+  activation?: boolean;
+};
+
+type ReleaseForm = {
+  title: string;
+  date: string;
+  category: string;
+  excerpt: string;
+  content: string;
+  author: string;
+};
+
+const getToday = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+};
+
+const emptyForm = (author = ""): ReleaseForm => ({
+  title: "",
+  date: getToday(),
+  category: "Oznámení",
+  excerpt: "",
+  content: "",
+  author,
+});
+
+const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
+const IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+const statusLabels: Record<MediaPressRelease["status"], string> = {
+  draft: "Koncept",
+  pending: "Čeká na schválení",
+  published: "Zveřejněno",
+  rejected: "Vráceno k úpravě",
+};
+
+const statusVariants: Record<MediaPressRelease["status"], "secondary" | "default" | "destructive" | "outline"> = {
+  draft: "outline",
+  pending: "secondary",
+  published: "default",
+  rejected: "destructive",
+};
+
+const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
+  const client = getSupabaseClient();
+  const navigate = useNavigate();
+  const [session, setSession] = useState<Session | null>(null);
+  const [role, setRole] = useState<"admin" | "contributor" | null>(null);
+  const [releases, setReleases] = useState<MediaPressRelease[]>([]);
+  const [form, setForm] = useState<ReleaseForm>(emptyForm());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [previewRelease, setPreviewRelease] = useState<MediaPressRelease | null>(null);
+  const [existingImagePaths, setExistingImagePaths] = useState<string[]>([]);
+  const [originalImagePaths, setOriginalImagePaths] = useState<string[]>([]);
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+
+  useEffect(() => {
+    if (!client) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    client.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return;
+      if (sessionError) setError(sessionError.message);
+      setSession(data.session);
+      setLoading(false);
+    });
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setError("");
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  const loadReleases = useCallback(async () => {
+    if (!client || !session) return;
+    setError("");
+    const { data, error: queryError } = await client
+      .from("media_press_releases")
+      .select("id, date, title, excerpt, category, content, author, status, created_by, created_at, image_paths")
+      .order("created_at", { ascending: false });
+
+    if (queryError) {
+      setError(`Zprávy se nepodařilo načíst: ${queryError.message}`);
+      return;
+    }
+
+    setReleases((data ?? []) as MediaPressRelease[]);
+  }, [client, session]);
+
+  useEffect(() => {
+    if (!client || !session) {
+      setRole(null);
+      setReleases([]);
+      return;
+    }
+
+    let active = true;
+    client
+      .from("media_profiles")
+      .select("role")
+      .eq("id", session.user.id)
+      .maybeSingle()
+      .then(({ data, error: profileError }) => {
+        if (!active) return;
+        if (profileError) {
+          setError(`Oprávnění se nepodařilo ověřit: ${profileError.message}`);
+          setRole(null);
+          return;
+        }
+        if (data?.role !== "admin" && data?.role !== "contributor") {
+          setError("Účet nemá přiřazenou roli. Požádejte správce webu o kontrolu účtu.");
+          setRole(null);
+          return;
+        }
+        setRole(data.role);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [client, session]);
+
+  useEffect(() => {
+    if (role) void loadReleases();
+  }, [role, loadReleases]);
+
+  const handleSignIn = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!client) return;
+    setSaving(true);
+    setError("");
+    const { error: signInError } = await client.auth.signInWithPassword({ email, password });
+    if (signInError) setError(`Přihlášení se nezdařilo: ${signInError.message}`);
+    setSaving(false);
+  };
+
+  const handlePasswordReset = async () => {
+    if (!client || !email) {
+      setError("Nejprve zadejte e-mailovou adresu.");
+      return;
+    }
+    setError("");
+    const { error: resetError } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/media-admin/activate`,
+    });
+    if (resetError) {
+      setError(`Odkaz pro změnu hesla se nepodařilo odeslat: ${resetError.message}`);
+      return;
+    }
+    setNotice("Pokud účet existuje, přijde na něj e-mail s odkazem pro nastavení hesla.");
+  };
+
+  const handlePasswordUpdate = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!client || !session) return;
+    if (newPassword.length < 8) {
+      setError("Heslo musí mít alespoň 8 znaků.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    const { error: updateError } = await client.auth.updateUser({ password: newPassword });
+    if (updateError) {
+      setError(`Heslo se nepodařilo změnit: ${updateError.message}`);
+    } else {
+      const { error: signOutError } = await client.auth.signOut();
+      if (signOutError) {
+        setError(`Heslo bylo změněno, ale odhlášení se nezdařilo: ${signOutError.message}`);
+        setSaving(false);
+        return;
+      }
+      setNotice("Heslo bylo nastaveno. Nyní se můžete přihlásit.");
+      navigate("/media-admin", { replace: true });
+    }
+    setSaving(false);
+  };
+
+  const handleSignOut = async () => {
+    if (!client) return;
+    const { error: signOutError } = await client.auth.signOut();
+    if (signOutError) setError(`Odhlášení se nezdařilo: ${signOutError.message}`);
+  };
+
+  const resetForm = () => {
+    setForm(emptyForm(session?.user.email ?? ""));
+    setEditingId(null);
+    setExistingImagePaths([]);
+    setOriginalImagePaths([]);
+    setSelectedImages([]);
+  };
+
+  const handleImageSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    const invalidFiles: string[] = [];
+    const acceptedFiles = files.filter((file) => {
+      if (!IMAGE_EXTENSIONS[file.type]) {
+        invalidFiles.push(`${file.name}: povolené jsou pouze JPG, PNG, WebP a GIF obrázky.`);
+        return false;
+      }
+      if (file.size > MAX_IMAGE_SIZE_BYTES) {
+        invalidFiles.push(`${file.name}: jeden obrázek může mít nejvýše 10 MB.`);
+        return false;
+      }
+      return true;
+    });
+
+    setError(invalidFiles.join(" "));
+    if (acceptedFiles.length > 0) {
+      setSelectedImages((current) => [...current, ...acceptedFiles]);
+    }
+  };
+
+  const getImageUrl = (path: string) =>
+    client?.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl ?? "";
+
+  const persistRelease = async (status: "draft" | "pending") => {
+    if (!client || !session) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    const uploadedImagePaths: string[] = [];
+    for (const file of selectedImages) {
+      const extension = IMAGE_EXTENSIONS[file.type];
+      const path = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await client.storage
+        .from(PRESS_RELEASE_IMAGE_BUCKET)
+        .upload(path, file, {
+          cacheControl: "3600",
+          contentType: file.type,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        const cleanup = uploadedImagePaths.length > 0
+          ? await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(uploadedImagePaths)
+          : null;
+        const cleanupMessage = cleanup?.error
+          ? ` Nahrané soubory se navíc nepodařilo uklidit: ${cleanup.error.message}`
+          : "";
+        setError(`Obrázek ${file.name} se nepodařilo nahrát: ${uploadError.message}.${cleanupMessage}`);
+        setSaving(false);
+        return;
+      }
+      uploadedImagePaths.push(path);
+    }
+
+    const values = {
+      ...form,
+      status,
+      image_paths: [...existingImagePaths, ...uploadedImagePaths],
+    };
+    const result = editingId
+      ? await client.from("media_press_releases").update(values).eq("id", editingId).select("id").single()
+      : await client
+          .from("media_press_releases")
+          .insert({ ...values, created_by: session.user.id })
+          .select("id")
+          .single();
+
+    if (result.error) {
+      const cleanup = uploadedImagePaths.length > 0
+        ? await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(uploadedImagePaths)
+        : null;
+      const cleanupMessage = cleanup?.error
+        ? ` Nahrané obrázky se navíc nepodařilo uklidit: ${cleanup.error.message}`
+        : "";
+      setError(`Zprávu se nepodařilo uložit: ${result.error.message}.${cleanupMessage}`);
+      setSaving(false);
+      return;
+    }
+
+    const removedImagePaths = originalImagePaths.filter((path) => !existingImagePaths.includes(path));
+    if (removedImagePaths.length > 0) {
+      const { error: removeError } = await client.storage
+        .from(PRESS_RELEASE_IMAGE_BUCKET)
+        .remove(removedImagePaths);
+      if (removeError) {
+        setError(`Zpráva byla uložena, ale některé odstraněné obrázky se nepodařilo odebrat z úložiště: ${removeError.message}`);
+      }
+    }
+
+    setNotice(status === "pending" ? "Zpráva byla odeslána ke schválení." : "Koncept byl uložen.");
+    resetForm();
+    await loadReleases();
+    setSaving(false);
+  };
+
+  const updateStatus = async (release: MediaPressRelease, status: "published" | "rejected") => {
+    if (!client) return;
+    setError("");
+    const { error: updateError } = await client
+      .from("media_press_releases")
+      .update({ status })
+      .eq("id", release.id);
+    if (updateError) {
+      setError(`Stav zprávy se nepodařilo změnit: ${updateError.message}`);
+      return;
+    }
+    setNotice(status === "published" ? "Zpráva byla zveřejněna." : "Zpráva byla vrácena autorovi k úpravě.");
+    await loadReleases();
+  };
+
+  const deleteRelease = async (release: MediaPressRelease) => {
+    const description = release.status === "published" ? "zveřejněnou zprávu" : "zprávu";
+    if (!client || !window.confirm(`Opravdu chcete odstranit ${description} „${release.title}“? Tato akce je nevratná.`)) return;
+    setError("");
+    const { error: deleteError } = await client
+      .from("media_press_releases")
+      .delete()
+      .eq("id", release.id);
+    if (deleteError) {
+      setError(`Zprávu se nepodařilo odstranit: ${deleteError.message}`);
+      return;
+    }
+    if (release.image_paths.length > 0) {
+      const { error: removeError } = await client.storage
+        .from(PRESS_RELEASE_IMAGE_BUCKET)
+        .remove(release.image_paths);
+      if (removeError) {
+        setError(`Zpráva byla odstraněna, ale její obrázky se nepodařilo odebrat z úložiště: ${removeError.message}`);
+        await loadReleases();
+        return;
+      }
+    }
+    setNotice("Zpráva byla odstraněna.");
+    await loadReleases();
+  };
+
+  const editRelease = (release: MediaPressRelease) => {
+    setEditingId(release.id);
+    setForm({
+      title: release.title,
+      date: release.date,
+      category: release.category,
+      excerpt: release.excerpt,
+      content: release.content,
+      author: release.author,
+    });
+    setExistingImagePaths(release.image_paths);
+    setOriginalImagePaths(release.image_paths);
+    setSelectedImages([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  if (!isSupabaseConfigured) {
+    return (
+      <AdminShell>
+        <Card>
+          <CardHeader>
+            <CardTitle>Admin panel Media není nakonfigurovaný</CardTitle>
+            <CardDescription>
+              Pro přihlášení je potřeba nastavit Supabase URL a veřejný klíč podle návodu v souboru supabase/README.md.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </AdminShell>
+    );
+  }
+
+  if (loading) {
+    return <AdminShell><p className="text-center text-muted-foreground">Načítám přihlášení…</p></AdminShell>;
+  }
+
+  if (activation) {
+    return (
+      <AdminShell>
+        <Card className="mx-auto max-w-lg">
+          <CardHeader>
+            <CardTitle>Nastavit nové heslo</CardTitle>
+            <CardDescription>Po nastavení hesla se přihlaste do panelu Media.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {session ? (
+              <form className="space-y-4" onSubmit={handlePasswordUpdate}>
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">Nové heslo</Label>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                  />
+                </div>
+                <Button type="submit" disabled={saving}>{saving ? "Ukládám…" : "Nastavit heslo"}</Button>
+              </form>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Odkaz pro nastavení hesla není platný nebo vypršel. Požádejte o nový odkaz na přihlašovací stránce.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Feedback error={error} notice={notice} />
+      </AdminShell>
+    );
+  }
+
+  if (!session) {
+    return (
+      <AdminShell>
+        <Card className="mx-auto max-w-lg">
+          <CardHeader>
+            <CardTitle>Přihlášení do Media</CardTitle>
+            <CardDescription>Účty vytváří správce. Veřejná registrace není povolena.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={handleSignIn}>
+              <div className="space-y-2">
+                <Label htmlFor="login-email">E-mail</Label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="login-password">Heslo</Label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button type="submit" disabled={saving}>{saving ? "Přihlašuji…" : "Přihlásit se"}</Button>
+                <Button type="button" variant="link" onClick={() => void handlePasswordReset()}>
+                  Zapomenuté heslo
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+        <Feedback error={error} notice={notice} />
+      </AdminShell>
+    );
+  }
+
+  if (!role) {
+    return (
+      <AdminShell>
+        <Card className="mx-auto max-w-lg">
+          <CardHeader><CardTitle>Ověřuji oprávnění</CardTitle></CardHeader>
+          <CardContent><p className="text-sm text-muted-foreground">{error || "Načítám účet…"}</p></CardContent>
+        </Card>
+        <Feedback error={error} notice={notice} />
+      </AdminShell>
+    );
+  }
+
+  return (
+    <AdminShell>
+      <div className="mx-auto max-w-5xl space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Badge variant="outline" className="mb-3">{role === "admin" ? "Správce" : "Přispěvatel"}</Badge>
+            <h1 className="text-3xl font-bold text-primary">Admin panel Media</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{session.user.email}</p>
+          </div>
+          <Button variant="outline" onClick={() => void handleSignOut()}>
+            <LogOut className="mr-2 h-4 w-4" /> Odhlásit se
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{editingId ? "Upravit tiskovou zprávu" : "Nová tisková zpráva"}</CardTitle>
+            <CardDescription>
+              Uložený koncept není veřejný. Odeslaná zpráva se zobrazí na Media až po schválení správcem.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="space-y-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void persistRelease("pending");
+              }}
+            >
+              <div className="grid gap-5 md:grid-cols-2">
+                <Field label="Nadpis" id="release-title">
+                  <Input
+                    id="release-title"
+                    maxLength={180}
+                    required
+                    value={form.title}
+                    onChange={(event) => setForm({ ...form, title: event.target.value })}
+                  />
+                </Field>
+                <Field label="Datum" id="release-date">
+                  <Input
+                    id="release-date"
+                    type="date"
+                    required
+                    value={form.date}
+                    onChange={(event) => setForm({ ...form, date: event.target.value })}
+                  />
+                </Field>
+                <Field label="Kategorie" id="release-category">
+                  <Input
+                    id="release-category"
+                    maxLength={100}
+                    required
+                    value={form.category}
+                    onChange={(event) => setForm({ ...form, category: event.target.value })}
+                  />
+                </Field>
+                <Field label="Autor / podpis" id="release-author">
+                  <Input
+                    id="release-author"
+                    maxLength={120}
+                    required
+                    value={form.author}
+                    onChange={(event) => setForm({ ...form, author: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <Field label="Krátký popis" id="release-excerpt">
+                <Textarea
+                  id="release-excerpt"
+                  maxLength={600}
+                  rows={3}
+                  required
+                  value={form.excerpt}
+                  onChange={(event) => setForm({ ...form, excerpt: event.target.value })}
+                />
+              </Field>
+              <Field label="Text tiskové zprávy" id="release-content">
+                <Textarea
+                  id="release-content"
+                  maxLength={30000}
+                  rows={12}
+                  required
+                  value={form.content}
+                  onChange={(event) => setForm({ ...form, content: event.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">Nový odstavec vytvoříte prázdným řádkem.</p>
+              </Field>
+              <Field label="Fotografie ke zprávě" id="release-images">
+                <Input
+                  id="release-images"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  disabled={saving}
+                  onChange={handleImageSelection}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Počet obrázků není omezený. Podporujeme JPG, PNG, WebP a GIF do 10 MB na soubor.
+                </p>
+              </Field>
+              {(existingImagePaths.length > 0 || selectedImages.length > 0) && (
+                <div className="space-y-4">
+                  {existingImagePaths.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                      {existingImagePaths.map((path, index) => (
+                        <div key={path} className="space-y-2">
+                          <img
+                            src={getImageUrl(path)}
+                            alt={`Fotografie ${index + 1}`}
+                            className="h-32 w-full rounded-md border object-cover"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={saving}
+                            onClick={() => setExistingImagePaths((current) => current.filter((item) => item !== path))}
+                          >
+                            Odebrat fotografii {index + 1}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {selectedImages.length > 0 && (
+                    <ul className="space-y-2 text-sm">
+                      {selectedImages.map((file, index) => (
+                        <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3">
+                          <span className="truncate">{file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={saving}
+                            onClick={() => setSelectedImages((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                          >
+                            Odebrat
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <Button type="submit" disabled={saving}>
+                  <Send className="mr-2 h-4 w-4" /> {saving ? "Odesílám…" : "Odeslat ke schválení"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={(event) => {
+                    if (event.currentTarget.form?.reportValidity()) void persistRelease("draft");
+                  }}
+                >
+                  Uložit koncept
+                </Button>
+                {editingId && <Button type="button" variant="ghost" onClick={resetForm}>Zrušit úpravy</Button>}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold text-primary">
+              {role === "admin" ? "Zprávy ke správě" : "Moje zprávy"}
+            </h2>
+            <Button type="button" variant="outline" onClick={() => void loadReleases()}>Obnovit</Button>
+          </div>
+          {releases.length === 0 ? (
+            <Card><CardContent className="py-8 text-center text-muted-foreground">Zatím tu nejsou žádné zprávy.</CardContent></Card>
+          ) : releases.map((release) => (
+            <Card key={release.id}>
+              <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={statusVariants[release.status]}>{statusLabels[release.status]}</Badge>
+                    <span className="text-sm text-muted-foreground">{new Date(`${release.date}T00:00:00`).toLocaleDateString("cs-CZ")}</span>
+                  </div>
+                  <h3 className="font-semibold text-primary">{release.title}</h3>
+                  <p className="text-sm text-muted-foreground">{release.excerpt}</p>
+                  {role === "admin" && <p className="text-xs text-muted-foreground">Autor: {release.author}</p>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(role === "admin" || release.created_by === session.user.id) && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setPreviewRelease(release)}>
+                      <Eye className="mr-2 h-4 w-4" /> Náhled
+                    </Button>
+                  )}
+                  {(role === "admin" || release.created_by === session.user.id) &&
+                    release.status !== "published" && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => editRelease(release)}>
+                        <Pencil className="mr-2 h-4 w-4" /> Upravit
+                      </Button>
+                    )}
+                  {role === "admin" && release.status === "pending" && (
+                    <>
+                      <Button type="button" size="sm" onClick={() => void updateStatus(release, "published")}>
+                        <Check className="mr-2 h-4 w-4" /> Schválit
+                      </Button>
+                      <Button type="button" variant="destructive" size="sm" onClick={() => void updateStatus(release, "rejected")}>
+                        <X className="mr-2 h-4 w-4" /> Vrátit
+                      </Button>
+                    </>
+                  )}
+                  {role === "admin" && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => void deleteRelease(release)}>
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {release.status === "published" ? "Smazat zveřejněnou" : "Smazat"}
+                    </Button>
+                  )}
+                  {release.status === "pending" && <Clock3 className="mt-2 hidden h-4 w-4 text-muted-foreground sm:block" aria-hidden="true" />}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+        <Dialog
+          open={previewRelease !== null}
+          onOpenChange={(open) => {
+            if (!open) setPreviewRelease(null);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Náhled tiskové zprávy</DialogTitle>
+              <DialogDescription>
+                Takto bude zpráva vypadat na veřejné stránce Media po schválení.
+              </DialogDescription>
+            </DialogHeader>
+            {previewRelease && (
+              <article className="space-y-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge variant="secondary">{previewRelease.category}</Badge>
+                  <span className="text-sm text-muted-foreground">
+                    {new Date(`${previewRelease.date}T00:00:00`).toLocaleDateString("cs-CZ")}
+                  </span>
+                </div>
+                <h2 className="text-2xl font-semibold text-primary">{previewRelease.title}</h2>
+                <p className="text-muted-foreground">{previewRelease.excerpt}</p>
+                <div className="space-y-4 leading-relaxed text-muted-foreground">
+                  {previewRelease.content.split("\n\n").map((paragraph, index, paragraphs) => (
+                    <p
+                      key={index}
+                      className={index === paragraphs.length - 1 ? "font-semibold text-primary" : undefined}
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+                {previewRelease.image_paths.length > 0 && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {previewRelease.image_paths.map((path, index) => (
+                      <img
+                        key={path}
+                        src={getImageUrl(path)}
+                        alt={`${previewRelease.title} – fotografie ${index + 1}`}
+                        className="h-auto max-h-[500px] w-full rounded-lg border object-contain"
+                      />
+                    ))}
+                  </div>
+                )}
+                <p className="text-right text-sm italic text-primary">Autor: {previewRelease.author}</p>
+              </article>
+            )}
+          </DialogContent>
+        </Dialog>
+        <Feedback error={error} notice={notice} />
+      </div>
+    </AdminShell>
+  );
+};
+
+function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+function Feedback({ error, notice }: { error: string; notice: string }) {
+  return (
+    <>
+      {error && <p role="alert" className="mx-auto mt-4 max-w-5xl text-sm text-destructive">{error}</p>}
+      {notice && <p role="status" className="mx-auto mt-4 max-w-5xl text-sm text-primary">{notice}</p>}
+    </>
+  );
+}
+
+function AdminShell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="container mx-auto min-h-[60vh] px-4 py-12">
+      <div className="mx-auto mb-6 max-w-5xl">
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/media"><ArrowLeft className="mr-2 h-4 w-4" /> Zpět na Media</Link>
+        </Button>
+      </div>
+      {children}
+    </main>
+  );
+}
+
+export default MediaAdmin;

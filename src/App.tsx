@@ -14,6 +14,7 @@ import Command from "./pages/Command";
 import Recruitment from "./pages/Recruitment";
 import Community from "./pages/Community";
 import Media from "./pages/Media";
+import MediaAdmin from "./pages/MediaAdmin";
 import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
 import EndOfWatch from "./pages/EndOfWatch";
@@ -47,6 +48,8 @@ const App = () => {
                   <Route path="/recruitment" element={<Recruitment />} />
                   <Route path="/community" element={<Community />} />
                   <Route path="/media" element={<Media />} />
+                  <Route path="/media-admin" element={<MediaAdmin />} />
+                  <Route path="/media-admin/activate" element={<MediaAdmin activation />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/endofwatch" element={<EndOfWatch />} />
                   <Route path="/11-zari" element={<SeptemberRemembrance />} />

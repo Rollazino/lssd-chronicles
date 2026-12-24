@@ -1,0 +1,54 @@
+# Media press-release admin setup
+
+The site remains a static Vite app. Supabase stores accounts and press releases; approved releases appear on `/media` without redeploying the site.
+
+## 1. Create the Supabase project
+
+Create a project at [supabase.com](https://supabase.com). In the project dashboard, use **Connect** to copy the Project URL. The publishable key is under **Project Settings → API Keys**. These two values are intended for the browser when the SQL policies below are installed. Never put a secret key in this app.
+
+## 2. Create the schema and secure policies
+
+In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/migrations/202612240001_media_press_releases.sql`, and run it.
+
+In **Authentication → Providers → Email**, keep public sign-ups disabled. Create the first account from the dashboard, then promote it to administrator in SQL Editor:
+
+```sql
+update public.media_profiles
+set role = 'admin'
+where email = 'admin@example.com';
+```
+
+Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite contributors from **Authentication → Users → Invite user**; invitation and password-reset links return to `/media-admin/activate` so they can set their own password.
+
+In **Authentication → URL Configuration**, set the production site URL and add these redirect URLs for both the production site and local development:
+
+```text
+https://YOUR-DOMAIN/media-admin/activate
+http://localhost:5173/media-admin/activate
+```
+
+## 3. Configure and deploy the frontend
+
+Copy `.env.example` to `.env.local` and fill in the project URL and publishable key. Set the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build-time environment variables on the hosting provider before building the site.
+
+After configuration, build and upload the site as usual. The current press-release archive stays in the frontend; new database releases are added to it only after an administrator approves them.
+
+## Press-release images
+
+After running the original migration, also run `supabase/migrations/202612240002_media_release_images.sql` in the SQL Editor. It creates a public image bucket with authenticated upload/delete policies, allows any number of images per release, and enforces a 10 MB limit per image. The editor accepts JPG, PNG, WebP, and GIF files.
+
+## 4. Deploy to FORPSI with WebFTP
+
+1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` before building. Vite embeds these public settings in the generated frontend. Do not upload `.env.local`.
+2. Run `bun run build` (or `npm run build`). The deployable files are in `dist`.
+3. In WebFTP, make a backup of the current website files. Open the document-root folder that currently contains the site's `index.html`; its name depends on the FORPSI hosting setup.
+4. Upload the **contents** of `dist` to that document root, including `index.html`, `assets`, `images`, and `.htaccess`. Do not upload the `dist` folder as a nested folder. If a `.htaccess` already exists, back it up and merge the SPA rewrite rule instead of overwriting unrelated rules.
+5. Visit the site's HTTPS address and test `/media`, `/media-admin`, and the invitation/password link. Direct routes use the included `.htaccess` rewrite to serve the React app.
+
+## Workflow
+
+- Contributors can save drafts, edit their own unpublished submissions, and submit them for approval.
+- Only administrators can approve, return, or delete submissions.
+- Only `published` rows are visible to visitors. Row-level security enforces this in the database, not just in the UI.
+- Release images are uploaded to Supabase Storage; the database stores only their storage paths.
+- Contributor accounts are invited from Supabase Auth rather than created inside the panel.
