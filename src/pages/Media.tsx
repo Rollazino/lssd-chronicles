@@ -69,6 +69,17 @@ const Media = () => {
 
   const pressReleases: PressRelease[] = [
     {
+      date: "2026-12-24",
+      title: "Tisková zpráva: Vánoční přání svátky klidu, míru a bezpečí",
+      excerpt: "Los Santos Sheriff's Department přeje všem obyvatelům Los Santos a Blaine County příjemné a poklidné prožití vánočních svátků.",
+      category: "Oslavy a svátky",
+      content: "Vánoční svátky jsou obdobím, které si většina z nás spojuje s rodinou, blízkými, vzájemnou pomocí a chvílemi klidu. Je to čas, kdy bychom se měli alespoň na okamžik zastavit, ohlédnout se za uplynulým rokem a uvědomit si, jak důležití jsou lidé, kteří nás obklopují. Los Santos Sheriff's Department by touto cestou rádo popřálo všem obyvatelům Los Santos a Blaine County příjemné a poklidné prožití vánočních svátků, mnoho radosti, zdraví a především bezpečí. Rádi bychom zároveň poděkovali všem občanům za jejich důvěru, spolupráci a podporu během uplynulého roku. Každodenní práce našeho oddělení by nebyla možná bez vzájemného respektu a ochoty spolupracovat na vytváření bezpečnějšího prostředí pro všechny. Naše poděkování patří také kolegům z řad LSPD, SAHP, EMS a LSFD, se kterými společně zajišťujeme bezpečnost obyvatel a řešíme situace, ve kterých je vzájemná spolupráce nepostradatelná. Vážíme si jejich nasazení, profesionality a ochoty pomáhat. Zvláštní myšlenku bychom chtěli věnovat všem příslušníkům bezpečnostních a záchranných složek, kteří i během vánočních svátků oblékají uniformu a nastupují do služby. Zatímco ostatní tráví čas se svými rodinami, oni zůstávají připraveni pomáhat, chránit a zasahovat tam, kde je jejich přítomnost potřeba. Uvědomujeme si, že za každou odslouženou směnou stojí také rodiny a blízcí, kteří jejich nepřítomnost během svátků přijímají s pochopením. Vánoce nám připomínají, že skutečná hodnota nespočívá v dárcích nebo slavnostní výzdobě, ale především v lidskosti, solidaritě a ochotě být tu jeden pro druhého. Přejeme si, aby byly letošní svátky pro všechny především časem pohody, porozumění a krásných společných okamžiků. Přejeme vám klidné Vánoce, šťastné prožití svátečních dnů a mnoho úspěchů, zdraví a štěstí v nadcházejícím roce. Ať vás na každém kroku provází bezpečí a ať se vždy máte kam vracet.",
+      images: [
+        "/images/media/2026-12-24/image.png"
+      ],
+      author: "Lieutenant - Jayden Sinns"
+    },
+    {
       date: "2026-11-18",
       title: "Tisková zpráva: Los Santos Sheriff's Department představuje novou stanici",
       excerpt: "Los Santos Sheriff's Department s hrdostí oznamuje otevření nové policejní stanice, která posílí bezpečnost a dostupnost služeb pro obyvatele okresu Los Santos.",
