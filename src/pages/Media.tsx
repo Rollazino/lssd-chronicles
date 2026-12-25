@@ -13,7 +13,8 @@ import {
   Eye,
   Users,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Snowflake
 } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
 import {
@@ -74,6 +75,58 @@ const Media = () => {
   const { t } = useLocalization();
 
   const staticPressReleases: PressRelease[] = [
+    {
+      date: "2026-12-25",
+      title: "Tisková zpráva: Zimní podmínky v Blaine County – Připomínáme důležitá bezpečnostní upozornění",
+      excerpt: "Los Santos Sheriff's Department upozorňuje na zvýšenou opatrnost při cestování v zimních podmínkách a připomíná důležitá bezpečnostní opatření pro řidiče a chodce.",
+      category: "Bezpečnostní upozornění",
+      sections: [
+        {
+          title: "Aktuální zimní situace",
+          paragraphs: [
+            "S příchodem zimního období a sněhových srážek se podmínky na území Blaine County výrazně změnily. Silnice, horské komunikace i přírodní oblasti pokrývá sníh a na řadě míst se tvoří ledovka, která může výrazně komplikovat pohyb i dopravu.",
+            "Na začátku tohoto měsíce již na zhoršené zimní podmínky a související rizika upozornily složky San Andreas Highway Patrol a Los Santos Fire Department. Los Santos Sheriff's Department se k jejich upozorněním připojuje a rád by občanům znovu připomněl několik důležitých zásad, zejména s ohledem na pohyb v oblasti Blaine County a přilehlých přírodních lokalitách."
+          ]
+        },
+        {
+          title: "Zhoršené podmínky na silnicích",
+          paragraphs: [
+            "Sněhová pokrývka a namrzající vozovky mohou výrazně zhoršit ovladatelnost vozidel a prodloužit brzdnou dráhu. Zvýšené opatrnosti je třeba dbát zejména na méně frekventovaných komunikacích a horských úsecích napříč Blaine County.",
+            "Řidičům připomínáme nutnost přizpůsobit rychlost aktuálním podmínkám, dodržovat bezpečné rozestupy a vyvarovat se prudkého brzdění či nečekaných manévrů. Ani vozidla s pohonem všech kol nejsou zárukou bezpečné jízdy na zledovatělé vozovce."
+          ]
+        },
+        {
+          title: "Upozornění pro návštěvníky horských a přírodních oblastí",
+          paragraphs: [
+            "Jednotka Park Rangers se připojuje k doporučením a upozorňuje především na zvýšené nebezpečí v horských oblastech, přírodních rezervacích a národních parcích. Zasněžené horské cesty, prudká stoupání, klesání a nezpevněné komunikace mohou být v současných podmínkách velmi nebezpečné.",
+            "Návštěvníkům doporučujeme vyhnout se jízdě do těchto oblastí, pokud to není nezbytně nutné. Pokud se přesto rozhodnou na takovou cestu vydat, měli by využít vhodné terénní vozidlo vybavené kvalitními zimními pneumatikami a odpovídající výbavou.",
+            "Pohyb a jízda v těchto oblastech probíhají na vlastní nebezpečí. Každý řidič by měl zvážit své schopnosti, technický stav vozidla a aktuální stav komunikací. V případě nepříznivých podmínek doporučujeme cestu vůbec nepodnikat."
+          ]
+        },
+        {
+          title: "Zamrzlé Alamo Sea – Nevstupujte na led!",
+          paragraphs: [
+            "Zvláštní pozornost bychom chtěli věnovat také oblasti Alamo Sea, jehož vodní hladina vlivem nízkých teplot zamrzá.",
+            "Přestože může zamrzlá hladina na první pohled působit bezpečně a lákat k procházkám či jízdě vozidly, tloušťka ledu nemusí být na všech místech stejná. Mohou se zde nacházet slabá místa, trhliny nebo oblasti s nedostatečně silnou ledovou vrstvou.",
+            "Los Santos Sheriff's Department proto společně s jednotkou Park Rangers důrazně varuje před vstupem na zamrzlou hladinu a zejména před jízdou motorovými vozidly po ledu. Jakýkoliv pohyb na zamrzlém Alamo Sea je výhradně na vlastní nebezpečí.",
+            "Pro sledování aktuálního stavu ledové pokrývky má jednotka Park Rangers instalovány speciální snímače tloušťky ledu. Tato zařízení využívají princip vysílání zvukových vln a následného vyhodnocování jejich odrazu, díky čemuž umožňují sledovat tloušťku ledové vrstvy v monitorovaných místech.",
+            "Získaná data pomáhají jednotce lépe vyhodnocovat aktuální situaci a sledovat vývoj podmínek. Je však důležité zdůraznit, že naměřené hodnoty se vztahují pouze na konkrétní sledované lokality a nemohou zaručit bezpečnost celé vodní plochy. Ani příznivé výsledky měření proto nejsou důvodem k tomu, aby se návštěvníci vydávali na zamrzlou hladinu."
+          ]
+        },
+        {
+          title: "Bezpečnost je společnou odpovědností",
+          paragraphs: [
+            "Los Santos Sheriff's Department tímto připomíná již zveřejněná upozornění našich kolegů ze SAHP a LSFD a žádá všechny obyvatele i návštěvníky Blaine County, aby nepodceňovali aktuální zimní podmínky.",
+            "Děkujeme všem, kteří dbají na bezpečnost svou i svého okolí, respektují doporučení jednotlivých složek a zbytečně nevystavují sebe ani ostatní nebezpečí.",
+            "Zima může nabídnout krásné scenérie a jedinečné zážitky, ale bezpečnost musí vždy zůstat na prvním místě."
+          ]
+        }
+      ],
+      images: [
+        "/images/media/2026-12-25/image.png"
+      ],
+      author: "Lieutenant - Jayden Sinns"
+    },
     {
       date: "2026-12-24",
       title: "Tisková zpráva: Vánoční přání svátky klidu, míru a bezpečí",
@@ -664,13 +717,24 @@ Los Santos Sheriff's Department
             <div className="space-y-6">
               {visibleReleases.map((release, index) => {
                 const releaseGallery = getReleaseGallery(release);
+                const isWinterRelease = release.date === "2026-12-25";
                 return (
-                <Card key={index} className="hover:shadow-lg transition-shadow">
+                <Card
+                  key={index}
+                  className={`transition-shadow hover:shadow-lg ${
+                    isWinterRelease
+                      ? "border-t-4 border-t-sky-600 bg-gradient-to-b from-sky-50/40 to-background dark:from-sky-950/20"
+                      : ""
+                  }`}
+                >
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between">
                       <div className="flex-1">
                         <div className="flex items-center space-x-3 mb-3">
-                          <Badge variant="secondary">{release.category}</Badge>
+                          <Badge variant="secondary" className={isWinterRelease ? "gap-1.5 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : ""}>
+                            {isWinterRelease && <Snowflake className="h-3.5 w-3.5" />}
+                            {release.category}
+                          </Badge>
                           <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                             <Calendar className="h-4 w-4" />
                             <span>{new Date(release.date).toLocaleDateString("cs-CZ")}</span>
@@ -686,8 +750,21 @@ Los Santos Sheriff's Department
                           <div className="mt-4 space-y-4 text-muted-foreground leading-relaxed">
                             {release.sections
                               ? release.sections.map((section) => (
-                                <section key={section.title} className="space-y-4">
-                                  <h4 className="text-xl font-semibold text-primary">{section.title}</h4>
+                                <section
+                                  key={section.title}
+                                  className={
+                                    isWinterRelease
+                                      ? "rounded-xl border border-sky-100 bg-background/80 p-5 space-y-4 shadow-sm md:p-6 dark:border-sky-900/40"
+                                      : "space-y-4"
+                                  }
+                                >
+                                  <h4 className={
+                                    isWinterRelease
+                                      ? "border-l-4 border-sky-500 pl-3 text-xl font-semibold text-primary"
+                                      : "text-xl font-semibold text-primary"
+                                  }>
+                                    {section.title}
+                                  </h4>
                                   {section.paragraphs.map((paragraph, paragraphIndex) => (
                                     <p
                                       key={paragraphIndex}
