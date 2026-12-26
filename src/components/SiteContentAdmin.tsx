@@ -123,6 +123,13 @@ const emptyEndOfWatchOfficer = (): EndOfWatchOfficer => ({
   memorialQuote: "",
 });
 
+const removeMatchingCard = <T extends { name: string },>(cards: T[], target: T) => {
+  const exactIndex = cards.findIndex((card) => JSON.stringify(card) === JSON.stringify(target));
+  const nameMatches = cards.flatMap((card, index) => card.name === target.name ? [index] : []);
+  const index = exactIndex >= 0 ? exactIndex : nameMatches.length === 1 ? nameMatches[0] : -1;
+  return index < 0 ? cards : cards.filter((_, cardIndex) => cardIndex !== index);
+};
+
 const ContentField = ({ label, children }: { label: string; children: ReactNode }) => {
   return (
     <label className="block space-y-2">
@@ -292,6 +299,54 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
     setSelectedIndex(Math.max(0, selectedIndex - 1));
   };
 
+  const removePublishedCard = async (
+    group: "commandStaff" | "supervisorStaff" | "officers",
+    officer: CommandOfficer | EndOfWatchOfficer,
+  ) => {
+    const description = "memorialQuote" in officer ? "vzpomínku" : "profil";
+    if (!window.confirm(`Opravdu chcete odstranit zveřejněný ${description} „${officer.name}“ z aktivní stránky? Tato akce je nevratná.`)) {
+      return;
+    }
+
+    const fallbackContent = section === "command" ? publishedCommandContent : publishedEndOfWatchContent;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const { error: deleteError } = await client.rpc("remove_site_content_card", {
+      target_section: section,
+      card_group: group,
+      target_card: officer,
+      fallback_content: fallbackContent,
+    });
+    if (deleteError) {
+      setError(`Zveřejněnou kartu se nepodařilo odstranit: ${deleteError.message}`);
+      setSaving(false);
+      return;
+    }
+
+    if (section === "command" && group !== "officers" && !("memorialQuote" in officer)) {
+      setPublishedCommandContent((current) => ({
+        ...current,
+        [group]: removeMatchingCard(current[group], officer),
+      }));
+      setCommandContent((current) => ({
+        ...current,
+        [group]: removeMatchingCard(current[group], officer),
+      }));
+    } else if (section === "endofwatch" && group === "officers" && "memorialQuote" in officer) {
+      setPublishedEndOfWatchContent((current) => ({
+        officers: removeMatchingCard(current.officers, officer),
+      }));
+      setEndOfWatchContent((current) => ({
+        officers: removeMatchingCard(current.officers, officer),
+      }));
+    }
+
+    setNotice("Zveřejněná karta byla odstraněna z aktivní stránky.");
+    await loadSubmissions();
+    setSaving(false);
+  };
+
   const updateEndOfWatchOfficer = (changes: Partial<EndOfWatchOfficer>) => {
     setEndOfWatchContent((current) => ({
       officers: current.officers.map((officer, index) =>
@@ -457,6 +512,28 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                       </Button>
                       <Button type="button" variant="outline" onClick={addCommandOfficer}>Přidat kartu</Button>
                     </div>
+                    {isAdmin && (
+                      <div className="space-y-2 rounded-lg border p-4">
+                        <p className="text-sm font-medium">Zveřejněné karty – {selectedGroup === "commandStaff" ? "Command Staff" : "Supervisor Staff"}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {publishedCommandContent[selectedGroup].map((officer, index) => (
+                            <Button
+                              key={`${officer.name}-${index}`}
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              disabled={saving || publishedCommandContent[selectedGroup].length <= 1}
+                              onClick={() => void removePublishedCard(selectedGroup, officer)}
+                            >
+                              Odebrat {officer.name || "kartu"} z aktivní stránky
+                            </Button>
+                          ))}
+                        </div>
+                        {publishedCommandContent[selectedGroup].length <= 1 && (
+                          <p className="text-xs text-muted-foreground">V každé části musí zůstat alespoň jedna karta.</p>
+                        )}
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {sortedCommandCards.map(({ officer, index }) => (
                         <Button key={`${officer.name}-${index}`} type="button" size="sm" variant={selectedIndex === index ? "secondary" : "outline"} onClick={() => setSelectedIndex(index)}>
@@ -514,6 +591,28 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" variant="outline" onClick={addEndOfWatchOfficer}>Přidat vzpomínku</Button>
                     </div>
+                    {isAdmin && (
+                      <div className="space-y-2 rounded-lg border p-4">
+                        <p className="text-sm font-medium">Zveřejněné vzpomínky</p>
+                        <div className="flex flex-wrap gap-2">
+                          {publishedEndOfWatchContent.officers.map((officer, index) => (
+                            <Button
+                              key={`${officer.name}-${index}`}
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              disabled={saving || publishedEndOfWatchContent.officers.length <= 1}
+                              onClick={() => void removePublishedCard("officers", officer)}
+                            >
+                              Odebrat {officer.name || "vzpomínku"} z aktivní stránky
+                            </Button>
+                          ))}
+                        </div>
+                        {publishedEndOfWatchContent.officers.length <= 1 && (
+                          <p className="text-xs text-muted-foreground">Musí zůstat alespoň jedna zveřejněná vzpomínka.</p>
+                        )}
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {endOfWatchContent.officers.map((officer, index) => (
                         <Button key={`${officer.name}-${index}`} type="button" size="sm" variant={selectedIndex === index ? "secondary" : "outline"} onClick={() => setSelectedIndex(index)}>
