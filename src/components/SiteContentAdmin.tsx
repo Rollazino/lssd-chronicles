@@ -12,7 +12,10 @@ import { formatExperience } from "@/lib/experience";
 import {
   COMMAND_STAFF_RANKS,
   END_OF_WATCH_RANKS,
+  getRankOrder,
   getRankOptions,
+  normalizeRankName,
+  sortByRankDescending,
   SUPERVISOR_STAFF_RANKS,
 } from "@/lib/ranks";
 import {
@@ -187,11 +190,21 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
           setContentLoadError(true);
         } else if (data) {
           if (section === "command" && isCommandContent(data.content)) {
-            setCommandContent(data.content);
-            setPublishedCommandContent(data.content);
+            const normalizedContent = {
+              commandStaff: sortByRankDescending(data.content.commandStaff),
+              supervisorStaff: sortByRankDescending(data.content.supervisorStaff),
+            };
+            setCommandContent(normalizedContent);
+            setPublishedCommandContent(normalizedContent);
           } else if (section === "endofwatch" && isEndOfWatchContent(data.content)) {
-            setEndOfWatchContent(data.content);
-            setPublishedEndOfWatchContent(data.content);
+            const normalizedContent = {
+              officers: data.content.officers.map((officer) => ({
+                ...officer,
+                title: normalizeRankName(officer.title),
+              })),
+            };
+            setEndOfWatchContent(normalizedContent);
+            setPublishedEndOfWatchContent(normalizedContent);
           } else {
             setError("Uložený obsah má neplatný formát. Návrh nelze bezpečně upravit.");
             setContentLoadError(true);
@@ -221,6 +234,9 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
   }, [loadSubmissions]);
 
   const commandCards = commandContent[selectedGroup];
+  const sortedCommandCards = commandCards
+    .map((officer, index) => ({ officer, index }))
+    .sort((a, b) => getRankOrder(b.officer.title) - getRankOrder(a.officer.title) || a.index - b.index);
   const selectedCommandOfficer = commandCards[selectedIndex];
   const selectedEndOfWatchOfficer = endOfWatchContent.officers[selectedIndex];
   const commandRankChoices = selectedCommandOfficer
@@ -374,11 +390,19 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
     if (submission.section !== section || !canEdit) return;
 
     if (submission.section === "command" && isCommandContent(submission.content)) {
-      setCommandContent(submission.content);
+      setCommandContent({
+        commandStaff: sortByRankDescending(submission.content.commandStaff),
+        supervisorStaff: sortByRankDescending(submission.content.supervisorStaff),
+      });
       setSelectedGroup("commandStaff");
       setSelectedIndex(0);
     } else if (submission.section === "endofwatch" && isEndOfWatchContent(submission.content)) {
-      setEndOfWatchContent(submission.content);
+      setEndOfWatchContent({
+        officers: submission.content.officers.map((officer) => ({
+          ...officer,
+          title: normalizeRankName(officer.title),
+        })),
+      });
       setSelectedIndex(0);
     } else {
       setError("Vrácený návrh má neplatný formát a nelze jej upravit.");
@@ -434,7 +458,7 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                       <Button type="button" variant="outline" onClick={addCommandOfficer}>Přidat kartu</Button>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {commandCards.map((officer, index) => (
+                      {sortedCommandCards.map(({ officer, index }) => (
                         <Button key={`${officer.name}-${index}`} type="button" size="sm" variant={selectedIndex === index ? "secondary" : "outline"} onClick={() => setSelectedIndex(index)}>
                           {selectedLabel(officer, index)}
                         </Button>

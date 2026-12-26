@@ -7,6 +7,7 @@ import { defaultCommandStaff, defaultSupervisorStaff } from "@/lib/default-site-
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { isCommandContent, type CommandContent } from "@/lib/site-content";
 import { formatExperience } from "@/lib/experience";
+import { sortByRankDescending } from "@/lib/ranks";
 
 // Adjusted z-index of the overlay to ensure Navigation is clickable
 {/*
@@ -94,7 +95,7 @@ const Command = () => {
             Command Staff
           </h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {commandStaff.map((officer, index) => {
+            {sortByRankDescending(commandStaff).map((officer, index) => {
               const isDead = officer.status === "dead";
               return (
                 <Card
@@ -185,7 +186,7 @@ const Command = () => {
             Supervisor Staff
           </h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {supervisorStaff.map((officer, index) => {
+            {sortByRankDescending(supervisorStaff).map((officer, index) => {
               const isDead = officer.status === "dead";
               return (
                 <Card

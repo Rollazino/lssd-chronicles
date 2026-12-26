@@ -8,6 +8,7 @@ import { defaultEndOfWatchStaff } from "@/lib/default-site-content";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { isEndOfWatchContent, type EndOfWatchContent } from "@/lib/site-content";
 import { formatExperience } from "@/lib/experience";
+import { normalizeRankName } from "@/lib/ranks";
 
 const formatDate = (dateStr: string, language: Language) => {
   const date = new Date(dateStr);
@@ -117,7 +118,7 @@ const EndOfWatch = () => {
                         {officer.name}
                       </CardTitle>
                       <CardDescription className="text-lg font-medium text-gray-300">
-                        {officer.title}
+                        {normalizeRankName(officer.title)}
                       </CardDescription>
                       <div className="mt-2 text-sm text-gray-400 font-semibold">
                         EOW: {formatDate(officer.dateOfDeath, language)}

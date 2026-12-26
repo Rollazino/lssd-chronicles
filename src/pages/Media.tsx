@@ -22,6 +22,7 @@ import {
   Flame
 } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
+import { normalizeRankName } from "@/lib/ranks";
 import {
   getSupabaseClient,
   isSupabaseConfigured,
@@ -52,6 +53,12 @@ function getTypeColor(type: string) {
     default:
       return "bg-gray-100 text-gray-600";
   }
+}
+
+function normalizeAuthorRank(author: string) {
+  const separator = author.indexOf(" - ");
+  if (separator === -1) return author;
+  return `${normalizeRankName(author.slice(0, separator))}${author.slice(separator)}`;
 }
 
 const accentStyles: Record<string, { card: string; badge: string; border: string }> = {
@@ -888,7 +895,7 @@ Los Santos Sheriff's Department
                             )}
                             {/* Podpis autora */}
                             <div className="mt-6 text-right text-sm italic text-primary">
-                              {release.author && <>Autor: {release.author}</>}
+                              {release.author && <>Autor: {normalizeAuthorRank(release.author)}</>}
                             </div>
                           </div>
                         )}
