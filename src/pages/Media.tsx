@@ -111,7 +111,7 @@ const Media = () => {
       excerpt: "Los Santos Sheriff's Department upozorňuje na zvýšenou opatrnost při cestování v zimních podmínkách a připomíná důležitá bezpečnostní opatření pro řidiče a chodce.",
       category: "Bezpečnostní upozornění",
       is_important: true,
-      important_color: "amber",
+      important_color: "sky",
       important_icon: "snowflake",
       sections: [
         {
