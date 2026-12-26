@@ -5,8 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import ProfileImageCropper from "@/components/ProfileImageCropper";
 import { defaultCommandStaff, defaultEndOfWatchStaff, defaultSupervisorStaff } from "@/lib/default-site-content";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
+import {
+  COMMAND_STAFF_RANKS,
+  END_OF_WATCH_RANKS,
+  getRankOptions,
+  SUPERVISOR_STAFF_RANKS,
+} from "@/lib/ranks";
 import {
   isCommandContent,
   isEndOfWatchContent,
@@ -30,17 +37,59 @@ type ContentSubmission = {
 type SubmissionPreview = {
   officer: CommandOfficer | EndOfWatchOfficer;
   group: string;
+  action: "Přidáno" | "Upraveno";
 };
 
-const getSubmissionPreview = (submission: ContentSubmission): SubmissionPreview[] | null => {
+type SubmissionChanges = {
+  cards: SubmissionPreview[];
+  removed: { name: string; group: string }[];
+};
+
+const getSubmissionChanges = (
+  submission: ContentSubmission,
+  currentCommand: CommandContent,
+  currentEndOfWatch: EndOfWatchContent,
+): SubmissionChanges | null => {
+  const compareGroup = <T extends CommandOfficer | EndOfWatchOfficer>(
+    next: T[],
+    current: T[],
+    group: string,
+  ) => {
+    const currentByName = new Map(current.map((officer) => [officer.name, officer]));
+    const nextByName = new Map(next.map((officer) => [officer.name, officer]));
+    const cards = next.flatMap((officer) => {
+      const previous = currentByName.get(officer.name);
+      if (previous && JSON.stringify(previous) === JSON.stringify(officer)) return [];
+      return [{ officer, group, action: previous ? "Upraveno" as const : "Přidáno" as const }];
+    });
+    const removed = current
+      .filter((officer) => !nextByName.has(officer.name))
+      .map((officer) => ({ name: officer.name, group }));
+    return { cards, removed };
+  };
+
   if (submission.section === "command" && isCommandContent(submission.content)) {
-    return [
-      ...submission.content.commandStaff.map((officer) => ({ officer, group: "Command Staff" })),
-      ...submission.content.supervisorStaff.map((officer) => ({ officer, group: "Supervisor Staff" })),
-    ];
+    const commandChanges = compareGroup(
+      submission.content.commandStaff,
+      currentCommand.commandStaff,
+      "Command Staff",
+    );
+    const supervisorChanges = compareGroup(
+      submission.content.supervisorStaff,
+      currentCommand.supervisorStaff,
+      "Supervisor Staff",
+    );
+    return {
+      cards: [...commandChanges.cards, ...supervisorChanges.cards],
+      removed: [...commandChanges.removed, ...supervisorChanges.removed],
+    };
   }
   if (submission.section === "endofwatch" && isEndOfWatchContent(submission.content)) {
-    return submission.content.officers.map((officer) => ({ officer, group: `End of Watch: ${officer.dateOfDeath}` }));
+    return compareGroup(
+      submission.content.officers,
+      currentEndOfWatch.officers,
+      "End of Watch",
+    );
   }
   return null;
 };
@@ -87,6 +136,13 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
   const [endOfWatchContent, setEndOfWatchContent] = useState<EndOfWatchContent>({
     officers: defaultEndOfWatchStaff,
   });
+  const [publishedCommandContent, setPublishedCommandContent] = useState<CommandContent>({
+    commandStaff: defaultCommandStaff,
+    supervisorStaff: defaultSupervisorStaff,
+  });
+  const [publishedEndOfWatchContent, setPublishedEndOfWatchContent] = useState<EndOfWatchContent>({
+    officers: defaultEndOfWatchStaff,
+  });
   const [selectedGroup, setSelectedGroup] = useState<"commandStaff" | "supervisorStaff">("commandStaff");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [submissions, setSubmissions] = useState<ContentSubmission[]>([]);
@@ -95,6 +151,8 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingImageUpdate, setPendingImageUpdate] = useState<((url: string) => void) | null>(null);
 
   const loadSubmissions = useCallback(async () => {
     const { data, error: queryError } = await client
@@ -129,12 +187,20 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
         } else if (data) {
           if (section === "command" && isCommandContent(data.content)) {
             setCommandContent(data.content);
+            setPublishedCommandContent(data.content);
           } else if (section === "endofwatch" && isEndOfWatchContent(data.content)) {
             setEndOfWatchContent(data.content);
+            setPublishedEndOfWatchContent(data.content);
           } else {
             setError("Uložený obsah má neplatný formát. Návrh nelze bezpečně upravit.");
             setContentLoadError(true);
           }
+        } else if (section === "command") {
+          setCommandContent({ commandStaff: defaultCommandStaff, supervisorStaff: defaultSupervisorStaff });
+          setPublishedCommandContent({ commandStaff: defaultCommandStaff, supervisorStaff: defaultSupervisorStaff });
+        } else {
+          setEndOfWatchContent({ officers: defaultEndOfWatchStaff });
+          setPublishedEndOfWatchContent({ officers: defaultEndOfWatchStaff });
         }
         setLoading(false);
       });
@@ -156,6 +222,15 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
   const commandCards = commandContent[selectedGroup];
   const selectedCommandOfficer = commandCards[selectedIndex];
   const selectedEndOfWatchOfficer = endOfWatchContent.officers[selectedIndex];
+  const commandRankChoices = selectedCommandOfficer
+    ? getRankOptions(
+      selectedGroup === "commandStaff" ? COMMAND_STAFF_RANKS : SUPERVISOR_STAFF_RANKS,
+      selectedCommandOfficer.title,
+    )
+    : [];
+  const endOfWatchRankChoices = selectedEndOfWatchOfficer
+    ? getRankOptions(END_OF_WATCH_RANKS, selectedEndOfWatchOfficer.title)
+    : [];
 
   const addCommandOfficer = () => {
     setCommandContent((current) => ({
@@ -208,7 +283,7 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
     }));
   };
 
-  const uploadImage = async (event: ChangeEvent<HTMLInputElement>, updateImage: (url: string) => void) => {
+  const handleImageSelection = (event: ChangeEvent<HTMLInputElement>, updateImage: (url: string) => void) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) return;
@@ -221,6 +296,12 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
       return;
     }
 
+    setError("");
+    setPendingImageUpdate(() => updateImage);
+    setPendingImage(file);
+  };
+
+  const uploadImage = async (file: File, updateImage: (url: string) => void) => {
     setSaving(true);
     setError("");
     const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
@@ -293,6 +374,20 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
 
   return (
     <div className="space-y-8">
+      <ProfileImageCropper
+        file={pendingImage}
+        onCancel={() => {
+          setPendingImage(null);
+          setPendingImageUpdate(null);
+        }}
+        onApply={async (croppedFile) => {
+          if (!pendingImageUpdate) {
+            setError("Pro ořezanou fotografii se nepodařilo určit profil.");
+            return;
+          }
+          await uploadImage(croppedFile, pendingImageUpdate);
+        }}
+      />
       {canEdit && (
         <Card>
           <CardHeader>
@@ -330,14 +425,25 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                           <Input value={selectedCommandOfficer.name} onChange={(event) => updateCommandOfficer({ name: event.target.value })} maxLength={100} />
                         </ContentField>
                         <ContentField label="Hodnost">
-                          <Input value={selectedCommandOfficer.title} onChange={(event) => updateCommandOfficer({ title: event.target.value })} maxLength={100} />
+                          <select
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={selectedCommandOfficer.title}
+                            onChange={(event) => updateCommandOfficer({ title: event.target.value })}
+                          >
+                            <option value="" disabled>Vyberte hodnost</option>
+                            {commandRankChoices.map((rank) => (
+                              <option key={rank} value={rank}>
+                                {rank}{!(selectedGroup === "commandStaff" ? COMMAND_STAFF_RANKS : SUPERVISOR_STAFF_RANKS).includes(rank) ? " (stávající hodnost)" : ""}
+                              </option>
+                            ))}
+                          </select>
                         </ContentField>
                         <ContentField label="Praxe">
                           <Input value={selectedCommandOfficer.experience} onChange={(event) => updateCommandOfficer({ experience: event.target.value })} maxLength={120} />
                         </ContentField>
                         <ContentField label="Fotografie">
                           <Input value={selectedCommandOfficer.image} onChange={(event) => updateCommandOfficer({ image: event.target.value })} placeholder="/images/..." />
-                          <Input aria-label="Nahrát fotografii profilu" type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={saving} onChange={(event) => void uploadImage(event, (image) => updateCommandOfficer({ image }))} />
+                          <Input aria-label="Nahrát fotografii profilu" type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={saving || Boolean(pendingImage)} onChange={(event) => handleImageSelection(event, (image) => updateCommandOfficer({ image }))} />
                         </ContentField>
                         <ContentField label="Popis">
                           <Textarea value={selectedCommandOfficer.description} onChange={(event) => updateCommandOfficer({ description: event.target.value })} rows={6} maxLength={6000} />
@@ -375,7 +481,18 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                           <Input value={selectedEndOfWatchOfficer.name} onChange={(event) => updateEndOfWatchOfficer({ name: event.target.value })} maxLength={100} />
                         </ContentField>
                         <ContentField label="Hodnost">
-                          <Input value={selectedEndOfWatchOfficer.title} onChange={(event) => updateEndOfWatchOfficer({ title: event.target.value })} maxLength={100} />
+                          <select
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={selectedEndOfWatchOfficer.title}
+                            onChange={(event) => updateEndOfWatchOfficer({ title: event.target.value })}
+                          >
+                            <option value="" disabled>Vyberte hodnost</option>
+                            {endOfWatchRankChoices.map((rank) => (
+                              <option key={rank} value={rank}>
+                                {rank}{!END_OF_WATCH_RANKS.includes(rank) ? " (stávající hodnost)" : ""}
+                              </option>
+                            ))}
+                          </select>
                         </ContentField>
                         <ContentField label="Datum End of Watch">
                           <Input type="date" value={selectedEndOfWatchOfficer.dateOfDeath} onChange={(event) => updateEndOfWatchOfficer({ dateOfDeath: event.target.value })} />
@@ -385,7 +502,7 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                         </ContentField>
                         <ContentField label="Fotografie">
                           <Input value={selectedEndOfWatchOfficer.image} onChange={(event) => updateEndOfWatchOfficer({ image: event.target.value })} placeholder="/images/..." />
-                          <Input aria-label="Nahrát fotografii profilu" type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={saving} onChange={(event) => void uploadImage(event, (image) => updateEndOfWatchOfficer({ image }))} />
+                          <Input aria-label="Nahrát fotografii profilu" type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={saving || Boolean(pendingImage)} onChange={(event) => handleImageSelection(event, (image) => updateEndOfWatchOfficer({ image }))} />
                         </ContentField>
                         <ContentField label="Popis">
                           <Textarea value={selectedEndOfWatchOfficer.description} onChange={(event) => updateEndOfWatchOfficer({ description: event.target.value })} rows={6} maxLength={6000} />
@@ -419,35 +536,51 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
             <CardDescription>Schválením se nový obsah ihned zveřejní na příslušné stránce.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {submissions.filter((submission) => submission.status === "pending").length === 0 ? (
+            {loading ? (
+              <p className="text-sm text-muted-foreground">Načítám obsah pro porovnání…</p>
+            ) : submissions.filter((submission) => submission.status === "pending" && submission.section === section).length === 0 ? (
               <p className="text-sm text-muted-foreground">Žádné návrhy ke schválení.</p>
-            ) : submissions.filter((submission) => submission.status === "pending").map((submission) => {
-              const preview = getSubmissionPreview(submission);
-              const names = preview?.map(({ officer }) => officer.name).join(", ") ?? "Neplatný obsah";
+            ) : submissions.filter((submission) => submission.status === "pending" && submission.section === section).map((submission) => {
+              const changes = getSubmissionChanges(submission, publishedCommandContent, publishedEndOfWatchContent);
+              const names = changes
+                ? [...changes.cards.map(({ officer }) => officer.name), ...changes.removed.map(({ name }) => name)].join(", ") || "Beze změn oproti zveřejněnému obsahu"
+                : "Neplatný obsah";
               return (
                 <div key={submission.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
                   <div className="min-w-0">
                     <Badge variant="outline">{submission.section === "command" ? "Command" : "End of Watch"}</Badge>
                     <p className="mt-2 font-medium">{names}</p>
                     <p className="text-xs text-muted-foreground">{new Date(submission.created_at).toLocaleString()}</p>
-                    {preview && (
+                    {changes && (changes.cards.length > 0 || changes.removed.length > 0) && (
                       <details className="mt-3 text-sm">
-                        <summary className="cursor-pointer font-medium">Zkontrolovat celý návrh</summary>
-                        <div className="mt-3 space-y-4">
-                          {preview.map(({ officer, group }, index) => (
-                            <div key={`${officer.name}-${index}`} className="rounded border p-3">
-                              <p className="font-semibold">{officer.name} — {officer.title}</p>
-                              <p className="text-xs text-muted-foreground">{group}</p>
-                              <p className="mt-2 whitespace-pre-wrap">{officer.description}</p>
-                              <p className="mt-2 text-muted-foreground">Praxe: {officer.experience}</p>
-                              <ul className="mt-2 list-inside list-disc">
-                                {officer.achievements.map((achievement, achievementIndex) => (
-                                  <li key={achievementIndex}>{achievement}</li>
-                                ))}
-                              </ul>
-                              {"memorialQuote" in officer && officer.memorialQuote && (
-                                <p className="mt-2 italic">{officer.memorialQuote}</p>
+                        <summary className="cursor-pointer font-medium">Náhled změn ({changes.cards.length} karet)</summary>
+                        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+                          {changes.cards.map(({ officer, group, action }) => (
+                            <article key={`${group}-${officer.name}`} className={`overflow-hidden rounded-lg border p-4 ${"memorialQuote" in officer ? "bg-gradient-to-br from-gray-900 via-black to-gray-800 text-white" : "bg-card"}`}>
+                              <div className="flex items-center gap-4">
+                                <img src={officer.image} alt={officer.name} className="h-20 w-20 shrink-0 rounded-full border-2 border-primary object-cover" />
+                                <div className="min-w-0">
+                                  <Badge variant={action === "Přidáno" ? "default" : "secondary"}>{action}</Badge>
+                                  <p className="mt-2 font-semibold">{officer.name}</p>
+                                  <p className="text-sm text-muted-foreground">{officer.title} · {group}</p>
+                                  {"dateOfDeath" in officer && <p className="text-xs text-muted-foreground">End of Watch: {officer.dateOfDeath}</p>}
+                                </div>
+                              </div>
+                              <p className="mt-3 whitespace-pre-wrap text-sm">{officer.description}</p>
+                              {officer.experience && <p className="mt-2 text-sm text-muted-foreground">Praxe: {officer.experience}</p>}
+                              {officer.achievements.length > 0 && (
+                                <ul className="mt-2 list-inside list-disc text-sm">
+                                  {officer.achievements.map((achievement, achievementIndex) => (
+                                    <li key={achievementIndex}>{achievement}</li>
+                                  ))}
+                                </ul>
                               )}
+                              {"memorialQuote" in officer && officer.memorialQuote && <p className="mt-3 italic">{officer.memorialQuote}</p>}
+                            </article>
+                          ))}
+                          {changes.removed.map(({ name, group }) => (
+                            <div key={`${group}-${name}`} className="rounded-lg border border-destructive/40 p-4 text-sm">
+                              Odebrána karta <strong>{name}</strong> z části {group}.
                             </div>
                           ))}
                         </div>
@@ -455,7 +588,7 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" disabled={!preview} onClick={() => void reviewSubmission(submission, "approved")}>Schválit</Button>
+                    <Button type="button" size="sm" disabled={!changes} onClick={() => void reviewSubmission(submission, "approved")}>Schválit</Button>
                     <Button type="button" size="sm" variant="outline" onClick={() => void reviewSubmission(submission, "rejected")}>Zamítnout</Button>
                   </div>
                 </div>

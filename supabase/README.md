@@ -23,13 +23,13 @@ set role = 'admin'
 where email = 'admin@example.com';
 ```
 
-Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/media-admin/activate` so they can set their own password. Public sign-up must remain disabled.
+Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/admin/activate` so they can set their own password. Public sign-up must remain disabled.
 
 Then run `supabase/migrations/202612260001_web_content_permissions.sql`. It adds the shared web permissions and the protected Command / End of Watch approval workflow.
 
 ## Web administration and permissions
 
-Sign in at `/media-admin`. It is one shared panel with separate Media, Command, and End of Watch sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
+Sign in at `/admin`. It is one shared panel with separate Media, Command, and End of Watch sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
 
 Command and End of Watch edits are submitted as proposals and do not change the public pages until an administrator approves them. Media articles keep their existing draft / approval workflow. Editors with access to Command or End of Watch can upload profile photos in the panel.
 
@@ -38,8 +38,8 @@ Invite accounts through Supabase Auth first, then assign their web permissions i
 In **Authentication → URL Configuration**, set the production site URL and add these redirect URLs for both the production site and local development:
 
 ```text
-https://YOUR-DOMAIN/media-admin/activate
-http://localhost:5173/media-admin/activate
+https://YOUR-DOMAIN/admin/activate
+http://localhost:5173/admin/activate
 ```
 
 ## 3. Configure and deploy the frontend
@@ -58,7 +58,7 @@ The image migration creates a public image bucket with authenticated upload/dele
 2. Run `bun run build` (or `npm run build`). The deployable files are in `dist`.
 3. In WebFTP, make a backup of the current website files. Open the document-root folder that currently contains the site's `index.html`; its name depends on the FORPSI hosting setup.
 4. Upload the **contents** of `dist` to that document root, including `index.html`, `assets`, `images`, and `.htaccess`. Do not upload the `dist` folder as a nested folder. If a `.htaccess` already exists, back it up and merge the SPA rewrite rule instead of overwriting unrelated rules.
-5. Visit the site's HTTPS address and test `/media`, `/media-admin`, and the invitation/password link. Direct routes use the included `.htaccess` rewrite to serve the React app.
+5. Visit the site's HTTPS address and test `/media`, `/admin`, and the invitation/password link. Direct routes use the included `.htaccess` rewrite to serve the React app.
 
 ## Workflow
 

@@ -26,6 +26,7 @@ import {
   type MediaArticleSection,
   type MediaPressRelease,
 } from "@/lib/supabase";
+import { getRankOptions, MEDIA_RANKS } from "@/lib/ranks";
 
 type MediaAdminProps = {
   activation?: boolean;
@@ -160,6 +161,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const rankOptions = getRankOptions(MEDIA_RANKS, form.rank);
 
   useEffect(() => {
     if (!client) {
@@ -278,7 +280,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     }
     setError("");
     const { error: resetError } = await client.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/media-admin/activate`,
+      redirectTo: `${window.location.origin}/admin/activate`,
     });
     if (resetError) {
       setError(`Odkaz pro změnu hesla se nepodařilo odeslat: ${resetError.message}`);
@@ -307,7 +309,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
         return;
       }
       setNotice("Heslo bylo nastaveno. Nyní se můžete přihlásit.");
-      navigate("/media-admin", { replace: true });
+      navigate("/admin", { replace: true });
     }
     setSaving(false);
   };
@@ -827,14 +829,21 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                   />
                 </Field>
                 <Field label="Hodnost autora" id="release-rank">
-                  <Input
+                  <select
                     id="release-rank"
-                    maxLength={40}
-                    placeholder="Např. Lieutenant"
                     required
                     value={form.rank}
                     onChange={(event) => setForm({ ...form, rank: event.target.value })}
-                  />
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="" disabled>Vyberte hodnost</option>
+                      <option value="" disabled>Vyberte hodnost</option>
+                    {rankOptions.map((rank) => (
+                      <option key={rank} value={rank}>
+                        {rank}{!MEDIA_RANKS.includes(rank) ? " (stávající hodnost)" : ""}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Jméno a příjmení autora" id="release-author-name">
                   <Input

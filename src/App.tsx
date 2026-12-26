@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { LocalizationProvider } from "./lib/localization";
 import Navigation from "./components/Navigation";
@@ -48,7 +48,9 @@ const App = () => {
                   <Route path="/recruitment" element={<Recruitment />} />
                   <Route path="/community" element={<Community />} />
                   <Route path="/media" element={<Media />} />
-                  <Route path="/media-admin" element={<MediaAdmin />} />
+                  <Route path="/admin" element={<MediaAdmin />} />
+                  <Route path="/admin/activate" element={<MediaAdmin activation />} />
+                  <Route path="/media-admin" element={<Navigate to="/admin" replace />} />
                   <Route path="/media-admin/activate" element={<MediaAdmin activation />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/endofwatch" element={<EndOfWatch />} />

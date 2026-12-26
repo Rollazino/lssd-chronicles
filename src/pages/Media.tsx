@@ -743,7 +743,7 @@ Los Santos Sheriff's Department
               Sledujte aktuální zprávy a novinky Los Santos Sheriff's Department.
             </p>
             <Button asChild variant="link" className="mt-2">
-              <Link to="/media-admin">Přihlášení redakce</Link>
+              <Link to="/admin">Přihlášení redakce</Link>
             </Button>
           </div>
 
