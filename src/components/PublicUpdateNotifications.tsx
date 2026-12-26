@@ -105,6 +105,13 @@ const PublicUpdateNotifications = () => {
             : item.kind === "missing"
               ? "Nová pohřešovaná osoba"
               : "Nová hledaná osoba";
+        const appearance = item.kind === "wanted"
+          ? "border-l-4 border-l-rose-700 !bg-rose-50 !text-rose-950 dark:!bg-rose-950 dark:!text-rose-50"
+          : item.kind === "missing"
+            ? "border-l-4 border-l-amber-500 !bg-amber-50 !text-amber-950 dark:!bg-amber-950 dark:!text-amber-50"
+            : item.kind === "announcement"
+              ? "border-l-4 border-l-amber-500 !bg-amber-50 !text-amber-950 dark:!bg-amber-950 dark:!text-amber-50"
+              : "border-l-4 border-l-sky-600 !bg-sky-50 !text-sky-950 dark:!bg-sky-950 dark:!text-sky-50";
         const saveDismissal = () => {
           dismissed.add(key);
           try {
@@ -115,6 +122,7 @@ const PublicUpdateNotifications = () => {
         };
         toast(title, {
           id: `public-update-${key}`,
+          className: appearance,
           description: item.title,
           duration: Infinity,
           onDismiss: saveDismissal,

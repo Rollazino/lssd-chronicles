@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type WantedCaseType = "wanted" | "missing";
 export type WantedCaseStatus = "draft" | "pending" | "published" | "rejected" | "resolved";
+export type PhotoPosition = { x: number; y: number };
 
 export type WantedCase = {
   id: string;
@@ -23,12 +24,42 @@ export type WantedCase = {
   charges: string[];
   photo_url: string;
   photo_paths: string[];
+  photo_positions: PhotoPosition[];
   status: WantedCaseStatus;
   expires_on: string | null;
   view_count: number;
   created_by?: string;
   created_at: string;
 };
+
+export function normalizePhotoPositions(
+  positions: PhotoPosition[] | null | undefined,
+  photoCount: number,
+): PhotoPosition[] {
+  return Array.from({ length: photoCount }, (_, index) => {
+    const position = positions?.[index];
+    return {
+      x: Number.isFinite(position?.x) ? Math.min(100, Math.max(0, position.x)) : 50,
+      y: Number.isFinite(position?.y) ? Math.min(100, Math.max(0, position.y)) : 50,
+    };
+  });
+}
+
+export function formatRewardInput(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  return BigInt(digits).toLocaleString("en-US");
+}
+
+export function formatRewardDisplay(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "Bez odměny";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(BigInt(digits));
+}
 
 export async function recordPublicContentView(
   client: SupabaseClient,
@@ -57,4 +88,33 @@ export async function recordPublicContentView(
     // The database count succeeded; only the per-browser deduplication is unavailable.
   }
   return true;
+}
+
+export async function recordStaticContentView(
+  client: SupabaseClient,
+  contentKey: string,
+): Promise<number | null> {
+  const storageKey = `lssd-viewed-${contentKey}`;
+  try {
+    if (window.localStorage.getItem(storageKey)) return null;
+  } catch {
+    // Continue counting if browser storage is unavailable.
+  }
+
+  const { data, error } = await client.rpc("record_static_content_view", {
+    p_content_key: contentKey,
+  });
+  if (error) {
+    console.error("Unable to record static media article view:", error.message);
+    return null;
+  }
+
+  try {
+    window.localStorage.setItem(storageKey, "1");
+  } catch {
+    // The database count succeeded; only the per-browser deduplication is unavailable.
+  }
+  if (data === null) return null;
+  const count = Number(data);
+  return Number.isFinite(count) ? count : null;
 }

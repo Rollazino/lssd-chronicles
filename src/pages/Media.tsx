@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +28,7 @@ import {
   isSupabaseConfigured,
   PRESS_RELEASE_IMAGE_BUCKET,
 } from "@/lib/supabase";
-import { recordPublicContentView } from "@/lib/public-content";
+import { recordPublicContentView, recordStaticContentView } from "@/lib/public-content";
 // Utility funkce pro ikony a barvy typů assetů
 function getIcon(type: string) {
   switch (type) {
@@ -91,6 +91,7 @@ type ArticleSection = {
 
 type PressRelease = {
   id?: string;
+  legacy_key?: string;
   view_count?: number;
   date: string;
   title: string;
@@ -115,7 +116,7 @@ const Media = () => {
   const { t } = useLocalization();
   const client = getSupabaseClient();
 
-  const staticPressReleases: PressRelease[] = [
+  const staticPressReleases = useMemo<PressRelease[]>(() => [
     {
       date: "2026-12-25",
       title: "Tisková zpráva: Zimní podmínky v Blaine County – Připomínáme důležitá bezpečnostní upozornění",
@@ -558,7 +559,7 @@ Los Santos Sheriff's Department
       ],
       author: "Undersheriff - Peter Wellington"
     }
-  ];
+  ], []);
 
       {/*
       type: "document",
@@ -666,6 +667,7 @@ Los Santos Sheriff's Department
   const [fullscreenImageIndex, setFullscreenImageIndex] = useState<number | null>(null);
   const [activeImageGallery, setActiveImageGallery] = useState<GalleryImage[] | null>(null);
   const [onlinePressReleases, setOnlinePressReleases] = useState<PressRelease[]>([]);
+  const [staticArticleViews, setStaticArticleViews] = useState<Record<string, number>>({});
   const [pressReleaseLoadError, setPressReleaseLoadError] = useState(false);
   const fullscreenImage = fullscreenImageIndex === null ? null : activeImageGallery?.[fullscreenImageIndex];
 
@@ -704,6 +706,27 @@ Los Santos Sheriff's Department
     };
   }, [client]);
 
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    const articleKeys = staticPressReleases.map((release) => `media-${release.date}`);
+    client
+      .from("static_content_views")
+      .select("content_key, view_count")
+      .in("content_key", articleKeys)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error("Unable to load static media article views:", error.message);
+          return;
+        }
+        setStaticArticleViews(Object.fromEntries(
+          (data ?? []).map((item) => [item.content_key, Number(item.view_count)]),
+        ));
+      });
+    return () => { active = false; };
+  }, [client, staticPressReleases]);
+
   const getReleaseGallery = (release: PressRelease): GalleryImage[] =>
     release.sections?.length
       ? release.sections.flatMap((section) =>
@@ -720,7 +743,17 @@ Los Santos Sheriff's Department
   };
 
   // Zobrazit pouze první 3 nebo všechny podle stavu
-  const pressReleases = [...onlinePressReleases, ...staticPressReleases]
+  const pressReleases = [
+    ...onlinePressReleases,
+    ...staticPressReleases.map((release) => {
+      const legacyKey = `media-${release.date}`;
+      return {
+        ...release,
+        legacy_key: legacyKey,
+        view_count: staticArticleViews[legacyKey] ?? 0,
+      };
+    }),
+  ]
     .sort((first, second) => second.date.localeCompare(first.date));
   const visibleReleases = showAll ? pressReleases : pressReleases.slice(0, 3);
 
@@ -914,7 +947,14 @@ Los Santos Sheriff's Department
                           onClick={() => {
                             const opening = expandedIndex !== index;
                             setExpandedIndex(opening ? index : null);
-                            if (opening && release.id && client) {
+                            if (opening && client && release.legacy_key) {
+                              const legacyKey = release.legacy_key;
+                              void recordStaticContentView(client, legacyKey).then((viewCount) => {
+                                if (viewCount !== null) {
+                                  setStaticArticleViews((current) => ({ ...current, [legacyKey]: viewCount }));
+                                }
+                              });
+                            } else if (opening && client && release.id) {
                               void recordPublicContentView(client, "article", release.id).then((incremented) => {
                                 if (incremented) {
                                   setOnlinePressReleases((current) => current.map((item) =>

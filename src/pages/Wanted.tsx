@@ -4,7 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { recordPublicContentView, type WantedCase } from "@/lib/public-content";
+import {
+  formatRewardDisplay,
+  normalizePhotoPositions,
+  recordPublicContentView,
+  type WantedCase,
+} from "@/lib/public-content";
 
 const Wanted = () => {
   const client = getSupabaseClient();
@@ -24,7 +29,7 @@ const Wanted = () => {
     let active = true;
     client
       .from("public_wanted_cases")
-      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, status, expires_on, view_count, published_at, created_at")
+      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, published_at, created_at")
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .then(({ data, error: queryError }) => {
@@ -102,6 +107,7 @@ const Wanted = () => {
             const isMissing = item.case_type === "missing";
             const isExpanded = expandedId === item.id;
             const photos = item.photo_paths.length ? item.photo_paths : item.photo_url ? [item.photo_url] : [];
+            const photoPositions = normalizePhotoPositions(item.photo_positions, photos.length);
             const photoIndex = Math.min(photoIndexes[item.id] ?? 0, Math.max(photos.length - 1, 0));
             const currentPhoto = photos[photoIndex];
             const photoUrl = currentPhoto?.startsWith("http")
@@ -112,7 +118,7 @@ const Wanted = () => {
               [item.id]: (photoIndex + direction + photos.length) % photos.length,
             }));
             return (
-              <Card key={item.id} className="overflow-hidden border-slate-300/70 bg-card shadow-lg">
+              <Card key={item.id} className={`overflow-hidden shadow-lg ${isMissing ? "border-amber-500/60 bg-amber-50/20 dark:bg-amber-950/10" : "border-rose-700/70 bg-rose-50/25 dark:bg-rose-950/15"}`}>
                 <div className="relative">
                   <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-950">
                     {currentPhoto ? (
@@ -120,24 +126,25 @@ const Wanted = () => {
                         src={photoUrl}
                         alt={`Fotografie osoby z případu ${item.case_number}`}
                         className="h-full w-full object-cover"
+                        style={{ objectPosition: `${photoPositions[photoIndex]?.x ?? 50}% ${photoPositions[photoIndex]?.y ?? 50}%` }}
                         loading="lazy"
                       />
                     ) : (
                       <UserRound className="h-24 w-24 text-muted-foreground/40" aria-hidden="true" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/20" />
-                    <Badge className={`absolute left-4 top-4 uppercase tracking-wider ${isMissing ? "bg-amber-500 text-slate-950" : "bg-sky-700 text-white"}`}>
+                    <Badge className={`absolute left-4 top-4 uppercase tracking-wider ${isMissing ? "bg-amber-300 text-amber-950" : "bg-rose-700 text-white"}`}>
                       {isMissing ? "Pohřešovaná osoba" : "Hledaná osoba"}
                     </Badge>
-                    {item.reward && (
+                    {!isMissing && (
                       <div className="absolute right-4 top-4 rounded-lg border border-amber-400/50 bg-black/75 px-4 py-2 text-right text-amber-200">
                         <p className="text-[10px] font-bold uppercase tracking-[0.2em]">Odměna</p>
-                        <p className="text-lg font-extrabold">{item.reward}</p>
+                        <p className="text-lg font-extrabold">{formatRewardDisplay(item.reward)}</p>
                       </div>
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                       <h2 className="text-2xl font-black uppercase leading-tight drop-shadow">{item.person_name}</h2>
-                      {item.aliases && <p className="mt-1 text-sm font-semibold text-sky-200">„{item.aliases}“</p>}
+                      {item.aliases && <p className="mt-1 text-sm font-semibold text-rose-200">„{item.aliases}“</p>}
                       <p className="mt-2 text-xs font-bold tracking-widest text-slate-300">{item.case_number}</p>
                     </div>
                     {photos.length > 1 && (
@@ -154,8 +161,8 @@ const Wanted = () => {
                           ? photo
                           : client?.storage.from("media-press-release-images").getPublicUrl(photo).data.publicUrl;
                         return (
-                          <button key={`${photo}-${index}`} type="button" className={`shrink-0 overflow-hidden rounded border-2 ${index === photoIndex ? "border-sky-500" : "border-transparent"}`} aria-label={`Zobrazit fotografii ${index + 1}`} onClick={() => setPhotoIndexes((current) => ({ ...current, [item.id]: index }))}>
-                            <img src={src} alt="" className="h-14 w-16 object-cover" />
+                          <button key={`${photo}-${index}`} type="button" className={`shrink-0 overflow-hidden rounded border-2 ${index === photoIndex ? isMissing ? "border-amber-500" : "border-rose-600" : "border-transparent"}`} aria-label={`Zobrazit fotografii ${index + 1}`} onClick={() => setPhotoIndexes((current) => ({ ...current, [item.id]: index }))}>
+                          <img src={src} alt="" className="h-14 w-16 object-cover" style={{ objectPosition: `${photoPositions[index]?.x ?? 50}% ${photoPositions[index]?.y ?? 50}%` }} />
                           </button>
                         );
                       })}
@@ -188,9 +195,9 @@ const Wanted = () => {
                   )}
                   {item.charges.length > 0 && (
                     <div>
-                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-sky-700 dark:text-sky-300">Obvinění / trestné činy</p>
+                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">Obvinění / trestné činy</p>
                       <div className="flex flex-wrap gap-2">
-                        {item.charges.map((charge) => <Badge key={charge} variant="outline" className="border-sky-700/40 bg-sky-950/10">{charge}</Badge>)}
+                        {item.charges.map((charge) => <Badge key={charge} variant="outline" className="border-rose-700/40 bg-rose-950/10">{charge}</Badge>)}
                       </div>
                     </div>
                   )}

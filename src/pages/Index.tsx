@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -51,13 +51,14 @@ import { isNewStationAnnouncementPeriod } from "@/lib/new-station";
 import { useLocalization } from "@/lib/localization-context";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { HomeAnnouncement } from "@/lib/home-announcements";
-import { recordPublicContentView } from "@/lib/public-content";
+import { recordPublicContentView, recordStaticContentView } from "@/lib/public-content";
 
 //low - aktualizace, medium - důležité, high - priorita
 
 type HomeAnnouncementCard = {
   id?: string;
   databaseId?: string;
+  legacyKey?: string;
   date: string;
   title: string;
   description: string;
@@ -72,7 +73,7 @@ const Index = () => {
   const { language, t } = useLocalization();
   const client = getSupabaseClient();
 
-  const announcements: HomeAnnouncementCard[] = [
+  const announcements = useMemo<HomeAnnouncementCard[]>(() => [
     {
       date: "2026-07-05",
       title: "Odchod do výslužby - Sergeant II James Hathron",
@@ -133,9 +134,10 @@ const Index = () => {
       author: "Sheriff - Jayden Sinns",
       priority: "medium"
     },
-  ];
+  ], []);
 
   const [publishedAnnouncements, setPublishedAnnouncements] = useState<HomeAnnouncement[]>([]);
+  const [staticAnnouncementViews, setStaticAnnouncementViews] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!client) return;
     let active = true;
@@ -155,6 +157,27 @@ const Index = () => {
     return () => { active = false; };
   }, [client]);
 
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    const contentKeys = announcements.map((item) => `home-${item.date}`);
+    client
+      .from("static_content_views")
+      .select("content_key, view_count")
+      .in("content_key", contentKeys)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error("Unable to load static home announcement views:", error.message);
+          return;
+        }
+        setStaticAnnouncementViews(Object.fromEntries(
+          (data ?? []).map((item) => [item.content_key, Number(item.view_count)]),
+        ));
+      });
+    return () => { active = false; };
+  }, [announcements, client]);
+
   const databaseAnnouncements: HomeAnnouncementCard[] = publishedAnnouncements.map((item) => ({
     id: `announcement-${item.id}`,
     databaseId: item.id,
@@ -171,7 +194,14 @@ const Index = () => {
   }));
   const allAnnouncements: HomeAnnouncementCard[] = [
     ...databaseAnnouncements,
-    ...announcements,
+    ...announcements.map((item) => {
+      const legacyKey = `home-${item.date}`;
+      return {
+        ...item,
+        legacyKey,
+        viewCount: staticAnnouncementViews[legacyKey] ?? 0,
+      };
+    }),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
   const quickStats = [
@@ -471,6 +501,16 @@ const Index = () => {
                                     ? { ...item, view_count: (item.view_count ?? 0) + 1 }
                                     : item
                                 ));
+                              }
+                            });
+                          } else if (opening && announcement.legacyKey && client) {
+                            const legacyKey = announcement.legacyKey;
+                            void recordStaticContentView(client, legacyKey).then((viewCount) => {
+                              if (viewCount !== null) {
+                                setStaticAnnouncementViews((current) => ({
+                                  ...current,
+                                  [legacyKey]: viewCount,
+                                }));
                               }
                             });
                           }

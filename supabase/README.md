@@ -25,11 +25,11 @@ where email = 'admin@example.com';
 
 Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/admin/activate` so they can set their own password. Public sign-up must remain disabled.
 
-Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, and `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`. They add the shared web permissions, the protected Command / End of Watch approval workflow, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, and aggregate public view counts.
+Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, and `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries and per-photo positioning, and aggregate public view counts for database and existing static articles/announcements.
 
 ## Web administration and permissions
 
-Sign in at `/admin`. It is one shared panel with separate Media, Oznámení úvodní stránky, Command, End of Watch, and Hledané osoby sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
+Sign in at `/admin`, or use the administration icon in the navigation when signed in with an account that has access. It is one shared panel with separate Media, Oznámení úvodní stránky, Command, End of Watch, and Hledané osoby sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
 
 Homepage announcements are managed independently from Media articles. Command and End of Watch edits are submitted as proposals and do not change the public pages until an administrator approves them. Media articles keep their existing draft / approval workflow. Wanted/missing-person notices submitted by contributors also require administrator approval. Editors with access to Command or End of Watch can upload profile photos in the panel.
 

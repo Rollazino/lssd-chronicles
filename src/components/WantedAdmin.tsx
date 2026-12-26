@@ -7,7 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, X } from "lucide-react";
-import { type WantedCase, type WantedCaseStatus, type WantedCaseType } from "@/lib/public-content";
+import {
+  formatRewardDisplay,
+  formatRewardInput,
+  normalizePhotoPositions,
+  type PhotoPosition,
+  type WantedCase,
+  type WantedCaseStatus,
+  type WantedCaseType,
+} from "@/lib/public-content";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 
 type CaseForm = {
@@ -28,6 +36,7 @@ type CaseForm = {
   last_seen_date: string;
   contact_information: string;
   photo_paths: string[];
+  photo_positions: PhotoPosition[];
   expires_on: string;
 };
 
@@ -49,6 +58,7 @@ const emptyForm = (): CaseForm => ({
   last_seen_date: "",
   contact_information: "",
   photo_paths: [],
+  photo_positions: [],
   expires_on: "",
 });
 
@@ -93,7 +103,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("wanted_cases")
-      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, status, expires_on, view_count, created_by, created_at")
+      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, created_by, created_at")
       .order("created_at", { ascending: false });
     if (queryError) setError(`Případy se nepodařilo načíst: ${queryError.message}`);
     else setCases((data ?? []) as WantedCase[]);
@@ -117,7 +127,15 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     const valid = files.filter((file) => imageTypes[file.type] && file.size <= maxImageSize);
     if (invalid.length) setError("Nahrát lze JPG, PNG, WebP nebo GIF do velikosti 10 MB na fotografii.");
     else setError("");
-    setSelectedImages((current) => [...current, ...valid].slice(0, maxPhotos - form.photo_paths.length));
+    const accepted = valid.slice(0, maxPhotos - form.photo_paths.length - selectedImages.length);
+    setSelectedImages((current) => [...current, ...accepted]);
+    setForm((current) => ({
+      ...current,
+      photo_positions: [
+        ...current.photo_positions,
+        ...accepted.map(() => ({ x: 50, y: 50 })),
+      ],
+    }));
   };
 
   const photoUrl = (path: string) => path.startsWith("http")
@@ -164,7 +182,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       age: form.age ? Number(form.age) : null,
       summary: form.summary.trim(),
       aliases: form.aliases.trim(),
-      reward: form.reward.trim(),
+      reward: form.reward.replace(/\D/g, ""),
       build: form.build.trim(),
       origin: form.origin.trim(),
       height_weight: form.height_weight.trim(),
@@ -176,6 +194,10 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       contact_information: form.contact_information.trim(),
       photo_url: "",
       photo_paths: [...form.photo_paths, ...uploadedPaths],
+      photo_positions: normalizePhotoPositions(
+        form.photo_positions,
+        form.photo_paths.length + uploadedPaths.length,
+      ),
       expires_on: form.expires_on || null,
       status,
     };
@@ -249,7 +271,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       age: item.age === null ? "" : String(item.age),
       summary: item.summary,
       aliases: item.aliases,
-      reward: item.reward,
+      reward: formatRewardInput(item.reward),
       build: item.build,
       origin: item.origin,
       height_weight: item.height_weight,
@@ -260,6 +282,10 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       last_seen_date: item.last_seen_date ?? "",
       contact_information: item.contact_information,
       photo_paths: item.photo_paths.length ? item.photo_paths : item.photo_url ? [item.photo_url] : [],
+      photo_positions: normalizePhotoPositions(
+        item.photo_positions,
+        item.photo_paths.length ? item.photo_paths.length : item.photo_url ? 1 : 0,
+      ),
       expires_on: item.expires_on ?? "",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -322,8 +348,8 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                   <Field label="Přezdívky" id="wanted-aliases">
                     <Input id="wanted-aliases" maxLength={300} value={form.aliases} onChange={(event) => setForm({ ...form, aliases: event.target.value })} />
                   </Field>
-                  <Field label="Odměna" id="wanted-reward">
-                    <Input id="wanted-reward" maxLength={100} value={form.reward} onChange={(event) => setForm({ ...form, reward: event.target.value })} placeholder="Např. 250 000 $" />
+                  <Field label="Odměna (USD)" id="wanted-reward">
+                    <Input id="wanted-reward" inputMode="numeric" maxLength={20} value={form.reward} onChange={(event) => setForm({ ...form, reward: formatRewardInput(event.target.value) })} placeholder="250,000" />
                   </Field>
                 </>
               )}
@@ -341,17 +367,39 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               </Field>
             </div>
             {(form.photo_paths.length > 0 || selectedImages.length > 0) && (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {form.photo_paths.map((path) => (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {form.photo_paths.map((path, index) => (
                   <div key={path} className="relative">
-                    <img src={photoUrl(path)} alt="Fotografie osoby" className="h-28 w-full rounded border object-cover" />
-                    <Button type="button" size="icon" variant="destructive" className="absolute right-1 top-1 h-7 w-7" aria-label="Odebrat fotografii" onClick={() => setForm((current) => ({ ...current, photo_paths: current.photo_paths.filter((photo) => photo !== path) }))}><X className="h-4 w-4" /></Button>
+                    <img src={photoUrl(path)} alt="Fotografie osoby" className="aspect-[4/3] w-full rounded border object-cover" style={{ objectPosition: objectPosition(form.photo_positions[index]) }} />
+                    <Button type="button" size="icon" variant="destructive" className="absolute right-1 top-1 h-7 w-7" aria-label="Odebrat fotografii" onClick={() => setForm((current) => ({ ...current, photo_paths: current.photo_paths.filter((_, photoIndex) => photoIndex !== index), photo_positions: current.photo_positions.filter((_, photoIndex) => photoIndex !== index) }))}><X className="h-4 w-4" /></Button>
+                    <PhotoFocusControls
+                      position={form.photo_positions[index] ?? { x: 50, y: 50 }}
+                      onChange={(position) => setForm((current) => ({
+                        ...current,
+                        photo_positions: current.photo_positions.map((entry, photoIndex) => photoIndex === index ? position : entry),
+                      }))}
+                    />
                   </div>
                 ))}
                 {selectedImages.map((file, index) => (
                   <div key={`${file.name}-${index}`} className="relative">
-                    <img src={imagePreviews[index]} alt={file.name} className="h-28 w-full rounded border object-cover" />
-                    <Button type="button" size="icon" variant="destructive" className="absolute right-1 top-1 h-7 w-7" aria-label={`Odebrat ${file.name}`} onClick={() => setSelectedImages((current) => current.filter((_, fileIndex) => fileIndex !== index))}><X className="h-4 w-4" /></Button>
+                    <img src={imagePreviews[index]} alt={file.name} className="aspect-[4/3] w-full rounded border object-cover" style={{ objectPosition: objectPosition(form.photo_positions[form.photo_paths.length + index]) }} />
+                    <Button type="button" size="icon" variant="destructive" className="absolute right-1 top-1 h-7 w-7" aria-label={`Odebrat ${file.name}`} onClick={() => {
+                      setSelectedImages((current) => current.filter((_, fileIndex) => fileIndex !== index));
+                      setForm((current) => ({
+                        ...current,
+                        photo_positions: current.photo_positions.filter((_, positionIndex) => positionIndex !== current.photo_paths.length + index),
+                      }));
+                    }}><X className="h-4 w-4" /></Button>
+                    <PhotoFocusControls
+                      position={form.photo_positions[form.photo_paths.length + index] ?? { x: 50, y: 50 }}
+                      onChange={(position) => setForm((current) => ({
+                        ...current,
+                        photo_positions: current.photo_positions.map((entry, positionIndex) =>
+                          positionIndex === current.photo_paths.length + index ? position : entry
+                        ),
+                      }))}
+                    />
                   </div>
                 ))}
               </div>
@@ -395,7 +443,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
           </CardHeader>
           <CardContent className="grid gap-6 p-6 md:grid-cols-[minmax(0,1fr)_1.2fr]">
             {previewPhotos[0] ? (
-              <img src={previewPhotos[0]} alt="Náhled fotografie osoby" className="aspect-[4/3] w-full rounded-lg border border-white/15 object-cover" />
+              <img src={previewPhotos[0]} alt="Náhled fotografie osoby" className="aspect-[4/3] w-full rounded-lg border border-white/15 object-cover" style={{ objectPosition: objectPosition(form.photo_positions[0]) }} />
             ) : (
               <div className="flex aspect-[4/3] items-center justify-center rounded-lg border border-dashed border-white/20 bg-white/5 text-sm text-slate-400">Bez fotografie</div>
             )}
@@ -417,7 +465,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                 {form.case_type === "missing" && form.last_seen_location && <PreviewDetail label="Naposledy spatřen/a" value={form.last_seen_location} />}
                 {form.case_type === "missing" && form.last_seen_date && <PreviewDetail label="Datum spatření" value={form.last_seen_date} />}
                 {form.case_type === "wanted" && form.aliases && <PreviewDetail label="Přezdívky" value={form.aliases} />}
-                {form.case_type === "wanted" && form.reward && <PreviewDetail label="Odměna" value={form.reward} />}
+                {form.case_type === "wanted" && <PreviewDetail label="Odměna" value={formatRewardDisplay(form.reward)} />}
               </div>
               {form.case_type === "wanted" && form.charges.trim() && (
                 <div className="border-t border-white/10 pt-3">
@@ -482,6 +530,47 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
 function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return <div className="space-y-2"><Label htmlFor={id}>{label}</Label>{children}</div>;
+}
+
+function objectPosition(position?: PhotoPosition): string {
+  return `${position?.x ?? 50}% ${position?.y ?? 50}%`;
+}
+
+function PhotoFocusControls({
+  position,
+  onChange,
+}: {
+  position: PhotoPosition;
+  onChange: (position: PhotoPosition) => void;
+}) {
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
+      <label className="space-y-1">
+        <span className="block text-muted-foreground">Výřez vodorovně ({position.x} %)</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={position.x}
+          onChange={(event) => onChange({ ...position, x: Number(event.target.value) })}
+          className="w-full accent-primary"
+          aria-label="Vodorovné umístění výřezu fotografie"
+        />
+      </label>
+      <label className="space-y-1">
+        <span className="block text-muted-foreground">Výřez svisle ({position.y} %)</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={position.y}
+          onChange={(event) => onChange({ ...position, y: Number(event.target.value) })}
+          className="w-full accent-primary"
+          aria-label="Svislé umístění výřezu fotografie"
+        />
+      </label>
+    </div>
+  );
 }
 
 function PreviewDetail({ label, value }: { label: string; value: string }) {
