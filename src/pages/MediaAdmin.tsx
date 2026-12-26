@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { AlertTriangle, Bell, Check, Clock3, Eye, Flame, LogOut, Pencil, Send, ShieldAlert, Snowflake, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Bell, Check, Clock3, Eye, Flame, LogOut, Pencil, Send, ShieldAlert, Snowflake, Star, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

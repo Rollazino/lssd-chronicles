@@ -52,25 +52,25 @@ function getTypeColor(type: string) {
     default:
       return "bg-gray-100 text-gray-600";
   }
-
-  const accentStyles: Record<string, { card: string; badge: string; border: string }> = {
-    slate: { card: "", badge: "", border: "border-slate-200 dark:border-slate-800" },
-    sky: { card: "bg-gradient-to-b from-sky-50/40 to-background dark:from-sky-950/20", badge: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200", border: "border-sky-200 dark:border-sky-900/40" },
-    emerald: { card: "bg-gradient-to-b from-emerald-50/40 to-background dark:from-emerald-950/20", badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200", border: "border-emerald-200 dark:border-emerald-900/40" },
-    amber: { card: "bg-gradient-to-b from-amber-50/40 to-background dark:from-amber-950/20", badge: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200", border: "border-amber-200 dark:border-amber-900/40" },
-    rose: { card: "bg-gradient-to-b from-rose-50/40 to-background dark:from-rose-950/20", badge: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200", border: "border-rose-200 dark:border-rose-900/40" },
-    violet: { card: "bg-gradient-to-b from-violet-50/40 to-background dark:from-violet-950/20", badge: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200", border: "border-violet-200 dark:border-violet-900/40" },
-  };
-
-  const importantIcons: Record<string, typeof AlertTriangle> = {
-    "alert-triangle": AlertTriangle,
-    snowflake: Snowflake,
-    bell: Bell,
-    "shield-alert": ShieldAlert,
-    star: Star,
-    flame: Flame,
-  };
 }
+
+const accentStyles: Record<string, { card: string; badge: string; border: string }> = {
+  slate: { card: "", badge: "", border: "border-slate-200 dark:border-slate-800" },
+  sky: { card: "bg-gradient-to-b from-sky-50/40 to-background dark:from-sky-950/20", badge: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200", border: "border-sky-200 dark:border-sky-900/40" },
+  emerald: { card: "bg-gradient-to-b from-emerald-50/40 to-background dark:from-emerald-950/20", badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200", border: "border-emerald-200 dark:border-emerald-900/40" },
+  amber: { card: "bg-gradient-to-b from-amber-50/40 to-background dark:from-amber-950/20", badge: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200", border: "border-amber-200 dark:border-amber-900/40" },
+  rose: { card: "bg-gradient-to-b from-rose-50/40 to-background dark:from-rose-950/20", badge: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200", border: "border-rose-200 dark:border-rose-900/40" },
+  violet: { card: "bg-gradient-to-b from-violet-50/40 to-background dark:from-violet-950/20", badge: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200", border: "border-violet-200 dark:border-violet-900/40" },
+};
+
+const importantIcons: Record<string, typeof AlertTriangle> = {
+  "alert-triangle": AlertTriangle,
+  snowflake: Snowflake,
+  bell: Bell,
+  "shield-alert": ShieldAlert,
+  star: Star,
+  flame: Flame,
+};
 
 type ArticleSection = {
   title: string;
