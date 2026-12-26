@@ -14,7 +14,15 @@ export type WantedCase = {
   last_seen_location: string;
   last_seen_date: string | null;
   contact_information: string;
+  aliases: string;
+  reward: string;
+  build: string;
+  origin: string;
+  height_weight: string;
+  hair_eyes: string;
+  charges: string[];
   photo_url: string;
+  photo_paths: string[];
   status: WantedCaseStatus;
   expires_on: string | null;
   view_count: number;
@@ -24,7 +32,7 @@ export type WantedCase = {
 
 export async function recordPublicContentView(
   client: SupabaseClient,
-  contentType: "article" | "wanted",
+  contentType: "article" | "announcement" | "wanted",
   contentId: string,
 ): Promise<boolean> {
   const key = `lssd-viewed-${contentType}-${contentId}`;

@@ -11,6 +11,7 @@ type WebProfile = {
   can_manage_command: boolean;
   can_manage_end_of_watch: boolean;
   can_manage_wanted: boolean;
+  can_manage_announcements: boolean;
 };
 
 type PermissionField = Exclude<keyof WebProfile, "id" | "email" | "role">;
@@ -20,6 +21,7 @@ const permissionLabels: { field: PermissionField; label: string }[] = [
   { field: "can_manage_command", label: "Command" },
   { field: "can_manage_end_of_watch", label: "End of Watch" },
   { field: "can_manage_wanted", label: "Hledané osoby" },
+  { field: "can_manage_announcements", label: "Oznámení úvodní stránky" },
 ];
 
 type WebPermissionAdminProps = {
@@ -37,7 +39,7 @@ const WebPermissionAdmin = ({ client }: WebPermissionAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("media_profiles")
-      .select("id, email, role, can_manage_media, can_manage_command, can_manage_end_of_watch, can_manage_wanted")
+      .select("id, email, role, can_manage_media, can_manage_command, can_manage_end_of_watch, can_manage_wanted, can_manage_announcements")
       .order("email", { ascending: true });
 
     if (queryError) {

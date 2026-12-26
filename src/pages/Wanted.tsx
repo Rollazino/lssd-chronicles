@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Eye, MapPin, Search, UserRound, Users } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Eye, MapPin, Search, UserRound, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ const Wanted = () => {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "wanted" | "missing">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [photoIndexes, setPhotoIndexes] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!client) {
@@ -23,7 +24,7 @@ const Wanted = () => {
     let active = true;
     client
       .from("public_wanted_cases")
-      .select("id, case_type, case_number, person_name, age, summary, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, status, expires_on, view_count, published_at, created_at")
+      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, status, expires_on, view_count, published_at, created_at")
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .then(({ data, error: queryError }) => {
@@ -100,56 +101,120 @@ const Wanted = () => {
           {visibleCases.map((item) => {
             const isMissing = item.case_type === "missing";
             const isExpanded = expandedId === item.id;
+            const photos = item.photo_paths.length ? item.photo_paths : item.photo_url ? [item.photo_url] : [];
+            const photoIndex = Math.min(photoIndexes[item.id] ?? 0, Math.max(photos.length - 1, 0));
+            const currentPhoto = photos[photoIndex];
+            const photoUrl = currentPhoto?.startsWith("http")
+              ? currentPhoto
+              : client?.storage.from("media-press-release-images").getPublicUrl(currentPhoto ?? "").data.publicUrl;
+            const goToPhoto = (direction: -1 | 1) => setPhotoIndexes((current) => ({
+              ...current,
+              [item.id]: (photoIndex + direction + photos.length) % photos.length,
+            }));
             return (
-              <Card key={item.id} className="overflow-hidden">
-                <div className="grid sm:grid-cols-[200px_1fr]">
-                  <div className="flex min-h-56 items-center justify-center bg-muted">
-                    {item.photo_url ? (
+              <Card key={item.id} className="overflow-hidden border-rose-900/40 bg-gradient-to-b from-[#241314] to-background shadow-lg">
+                <div className="relative">
+                  <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#160d0e]">
+                    {currentPhoto ? (
                       <img
-                        src={item.photo_url}
+                        src={photoUrl}
                         alt={`Fotografie osoby z případu ${item.case_number}`}
-                        className="h-full max-h-80 w-full object-cover"
+                        className="h-full w-full object-cover"
                         loading="lazy"
                       />
                     ) : (
-                      <UserRound className="h-20 w-20 text-muted-foreground/50" aria-hidden="true" />
+                      <UserRound className="h-24 w-24 text-muted-foreground/40" aria-hidden="true" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/20" />
+                    <Badge className={`absolute left-4 top-4 uppercase tracking-wider ${isMissing ? "bg-amber-700 text-white" : "bg-red-700 text-white"}`}>
+                      {isMissing ? "Pohřešovaná osoba" : "Hledaná osoba"}
+                    </Badge>
+                    {item.reward && (
+                      <div className="absolute right-4 top-4 rounded-lg border border-amber-400/50 bg-black/75 px-4 py-2 text-right text-amber-200">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em]">Odměna</p>
+                        <p className="text-lg font-extrabold">{item.reward}</p>
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 p-5 text-white">
+                      <h2 className="text-2xl font-black uppercase leading-tight drop-shadow">{item.person_name}</h2>
+                      {item.aliases && <p className="mt-1 text-sm font-semibold text-rose-200">„{item.aliases}“</p>}
+                      <p className="mt-2 text-xs font-bold tracking-widest text-slate-300">{item.case_number}</p>
+                    </div>
+                    {photos.length > 1 && (
+                      <>
+                        <Button type="button" size="icon" variant="secondary" className="absolute left-2 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full opacity-90" aria-label="Předchozí fotografie" onClick={() => goToPhoto(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+                        <Button type="button" size="icon" variant="secondary" className="absolute right-2 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full opacity-90" aria-label="Další fotografie" onClick={() => goToPhoto(1)}><ChevronRight className="h-4 w-4" /></Button>
+                      </>
                     )}
                   </div>
-                  <div className="p-5">
-                    <div className="mb-3 flex flex-wrap items-center gap-2">
-                      <Badge variant={isMissing ? "secondary" : "destructive"}>
-                        {isMissing ? "Pohřešovaná osoba" : "Hledaná osoba"}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">{item.case_number}</span>
+                  {photos.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto border-b p-3">
+                      {photos.map((photo, index) => {
+                        const src = photo.startsWith("http")
+                          ? photo
+                          : client?.storage.from("media-press-release-images").getPublicUrl(photo).data.publicUrl;
+                        return (
+                          <button key={`${photo}-${index}`} type="button" className={`shrink-0 overflow-hidden rounded border-2 ${index === photoIndex ? "border-rose-500" : "border-transparent"}`} aria-label={`Zobrazit fotografii ${index + 1}`} onClick={() => setPhotoIndexes((current) => ({ ...current, [item.id]: index }))}>
+                            <img src={src} alt="" className="h-14 w-16 object-cover" />
+                          </button>
+                        );
+                      })}
                     </div>
-                    <h2 className="text-xl font-semibold text-primary">{item.person_name}</h2>
-                    {item.age !== null && <p className="mt-1 text-sm text-muted-foreground">Věk: {item.age}</p>}
-                    <p className="mt-3 line-clamp-4 text-sm text-muted-foreground">{item.summary}</p>
-                    <Button className="mt-4" variant="outline" onClick={() => void toggleDetails(item)}>
-                      <Eye className="mr-2 h-4 w-4" />
-                      {isExpanded ? "Skrýt podrobnosti" : "Zobrazit podrobnosti"}
-                    </Button>
-                    <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-                      <Eye className="h-3.5 w-3.5" /> Zobrazení: {item.view_count}
-                    </p>
-                  </div>
+                  )}
                 </div>
-                {isExpanded && (
-                  <CardContent className="space-y-4 border-t pt-5">
-                    {item.physical_description && <p><strong>Popis:</strong> {item.physical_description}</p>}
+                <CardContent className="space-y-5 p-5">
+                  <div className="grid grid-cols-2 gap-x-5 gap-y-4 text-sm">
+                    {item.age !== null && <Detail label="Věk" value={String(item.age)} />}
+                    {item.build && <Detail label="Postava" value={item.build} />}
+                    {item.origin && <Detail label="Původ" value={item.origin} />}
+                    {item.height_weight && <Detail label="Výška / váha" value={item.height_weight} />}
+                    {item.hair_eyes && <Detail label="Vlasy / oči" value={item.hair_eyes} />}
                     {item.last_seen_location && (
-                      <p className="flex items-start gap-2">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                        <span><strong>Naposledy spatřen/a:</strong> {item.last_seen_location}
-                          {item.last_seen_date && ` · ${new Date(`${item.last_seen_date}T00:00:00`).toLocaleDateString("cs-CZ")}`}
-                        </span>
-                      </p>
+                      <div className="col-span-2">
+                        <Detail
+                          label={isMissing ? "Naposledy spatřen/a" : "Poslední známá lokalita"}
+                          value={`${item.last_seen_location}${item.last_seen_date ? ` · ${new Date(`${item.last_seen_date}T00:00:00`).toLocaleDateString("cs-CZ")}` : ""}`}
+                          icon={<MapPin className="h-3.5 w-3.5" />}
+                        />
+                      </div>
                     )}
-                    <div className="rounded-md border bg-muted/40 p-3 text-sm">
-                      <strong>Kontakt:</strong> {item.contact_information}
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{item.summary}</p>
+                  {isExpanded && item.physical_description && (
+                    <div>
+                      <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Popis osoby</p>
+                      <p className="text-sm leading-relaxed">{item.physical_description}</p>
                     </div>
-                  </CardContent>
-                )}
+                  )}
+                  {item.charges.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-rose-500">Obvinění / trestné činy</p>
+                      <div className="flex flex-wrap gap-2">
+                        {item.charges.map((charge) => <Badge key={charge} variant="outline" className="border-rose-800/50 bg-rose-950/30 text-rose-200">{charge}</Badge>)}
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Spis</p>
+                      <p className="font-bold">{item.case_number}</p>
+                    </div>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground"><Eye className="h-3.5 w-3.5" /> {item.view_count} zobrazení</p>
+                  </div>
+                  <div className="rounded-md border border-rose-900/30 bg-rose-950/10 p-3 text-sm">
+                    <strong>Informace / tip:</strong> {item.contact_information}
+                  </div>
+                  {!isExpanded && item.physical_description && (
+                    <Button variant="ghost" className="h-auto p-0 text-sm" onClick={() => void toggleDetails(item)}>
+                      Zobrazit úplný popis
+                    </Button>
+                  )}
+                  {isExpanded && (
+                    <Button variant="ghost" className="h-auto p-0 text-sm" onClick={() => setExpandedId(null)}>
+                      Skrýt úplný popis
+                    </Button>
+                  )}
+                </CardContent>
               </Card>
             );
           })}
@@ -167,5 +232,14 @@ const Wanted = () => {
     </main>
   );
 };
+
+function Detail({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{icon}{label}</p>
+      <p className="font-semibold">{value}</p>
+    </div>
+  );
+}
 
 export default Wanted;

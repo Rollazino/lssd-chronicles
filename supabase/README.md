@@ -25,15 +25,15 @@ where email = 'admin@example.com';
 
 Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/admin/activate` so they can set their own password. Public sign-up must remain disabled.
 
-Then run `supabase/migrations/202612260001_web_content_permissions.sql` and `supabase/migrations/202612260003_public_announcements_wanted.sql`. They add the shared web permissions, the protected Command / End of Watch approval workflow, wanted/missing-person notices, and aggregate public view counts.
+Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, and `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`. They add the shared web permissions, the protected Command / End of Watch approval workflow, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, and aggregate public view counts.
 
 ## Web administration and permissions
 
-Sign in at `/admin`. It is one shared panel with separate Media, Command, End of Watch, and Hledané osoby sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
+Sign in at `/admin`. It is one shared panel with separate Media, Oznámení úvodní stránky, Command, End of Watch, and Hledané osoby sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
 
-Command and End of Watch edits are submitted as proposals and do not change the public pages until an administrator approves them. Media articles keep their existing draft / approval workflow. Wanted/missing-person notices submitted by contributors also require administrator approval. Editors with access to Command or End of Watch can upload profile photos in the panel.
+Homepage announcements are managed independently from Media articles. Command and End of Watch edits are submitted as proposals and do not change the public pages until an administrator approves them. Media articles keep their existing draft / approval workflow. Wanted/missing-person notices submitted by contributors also require administrator approval. Editors with access to Command or End of Watch can upload profile photos in the panel.
 
-Published Media articles appear in the home-page announcements and the Media archive. The **Hledané osoby** public page displays active published notices; administrators can close a case or set its expiry date. Public view counts are aggregate opens, deduplicated once per browser for each item using local storage; they do not identify visitors or represent verified individual people.
+Published homepage notices and Media articles each trigger their own dismissible new-content notification. A notification remains visible on later visits until dismissed; dismissing one does not hide future items. The **Hledané osoby** public page displays active published notices; administrators can close a case or set its expiry date. Public view counts are aggregate opens, deduplicated once per browser for each item using local storage; they do not identify visitors or represent verified individual people.
 
 Invite accounts through Supabase Auth first, then assign their web permissions in the panel. Permission checks are enforced by Supabase row-level security and storage policies, not only by the frontend.
 

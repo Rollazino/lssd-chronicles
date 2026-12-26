@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { X } from "lucide-react";
 import { type WantedCase, type WantedCaseStatus, type WantedCaseType } from "@/lib/public-content";
+import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 
 type CaseForm = {
   case_type: WantedCaseType;
@@ -14,11 +16,18 @@ type CaseForm = {
   person_name: string;
   age: string;
   summary: string;
+  aliases: string;
+  reward: string;
+  build: string;
+  origin: string;
+  height_weight: string;
+  hair_eyes: string;
+  charges: string;
   physical_description: string;
   last_seen_location: string;
   last_seen_date: string;
   contact_information: string;
-  photo_url: string;
+  photo_paths: string[];
   expires_on: string;
 };
 
@@ -28,11 +37,18 @@ const emptyForm = (): CaseForm => ({
   person_name: "",
   age: "",
   summary: "",
+  aliases: "",
+  reward: "",
+  build: "",
+  origin: "",
+  height_weight: "",
+  hair_eyes: "",
+  charges: "",
   physical_description: "",
   last_seen_location: "",
   last_seen_date: "",
   contact_information: "",
-  photo_url: "",
+  photo_paths: [],
   expires_on: "",
 });
 
@@ -43,6 +59,15 @@ const statusLabels: Record<WantedCaseStatus, string> = {
   resolved: "Uzavřeno",
 };
 
+const imageTypes: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+const maxImageSize = 10 * 1024 * 1024;
+const maxPhotos = 8;
+
 type WantedAdminProps = {
   client: SupabaseClient;
   userId: string;
@@ -52,24 +77,24 @@ type WantedAdminProps = {
 const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
   const [cases, setCases] = useState<WantedCase[]>([]);
   const [form, setForm] = useState<CaseForm>(emptyForm());
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingStatus, setEditingStatus] = useState<WantedCaseStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const imagePreviews = useMemo(() => selectedImages.map((file) => URL.createObjectURL(file)), [selectedImages]);
+  useEffect(() => () => imagePreviews.forEach((url) => URL.revokeObjectURL(url)), [imagePreviews]);
 
   const loadCases = useCallback(async () => {
     setError("");
     const { data, error: queryError } = await client
       .from("wanted_cases")
-      .select("id, case_type, case_number, person_name, age, summary, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, status, expires_on, view_count, created_by, created_at")
+      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, status, expires_on, view_count, created_by, created_at")
       .order("created_at", { ascending: false });
-    if (queryError) {
-      setError(`Případy se nepodařilo načíst: ${queryError.message}`);
-    } else {
-      setCases((data ?? []) as WantedCase[]);
-    }
+    if (queryError) setError(`Případy se nepodařilo načíst: ${queryError.message}`);
+    else setCases((data ?? []) as WantedCase[]);
     setLoading(false);
   }, [client]);
 
@@ -77,9 +102,24 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
   const resetForm = () => {
     setForm(emptyForm());
+    setSelectedImages([]);
     setEditingId(null);
     setEditingStatus(null);
   };
+
+  const selectImages = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    const invalid = files.filter((file) => !imageTypes[file.type] || file.size > maxImageSize);
+    const valid = files.filter((file) => imageTypes[file.type] && file.size <= maxImageSize);
+    if (invalid.length) setError("Nahrát lze JPG, PNG, WebP nebo GIF do velikosti 10 MB na fotografii.");
+    else setError("");
+    setSelectedImages((current) => [...current, ...valid].slice(0, maxPhotos - form.photo_paths.length));
+  };
+
+  const photoUrl = (path: string) => path.startsWith("http")
+    ? path
+    : client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
 
   const saveCase = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -90,17 +130,45 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setError("");
     setNotice("");
 
+    const uploadedPaths: string[] = [];
+    for (const file of selectedImages) {
+      const path = `${userId}/wanted/${crypto.randomUUID()}.${imageTypes[file.type]}`;
+      const { error: uploadError } = await client.storage
+        .from(PRESS_RELEASE_IMAGE_BUCKET)
+        .upload(path, file, { cacheControl: "3600", contentType: file.type, upsert: false });
+      if (uploadError) {
+        const cleanup = uploadedPaths.length
+          ? await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(uploadedPaths)
+          : null;
+        const cleanupMessage = cleanup?.error
+          ? ` Již nahrané fotografie se nepodařilo uklidit: ${cleanup.error.message}`
+          : "";
+        setError(`Fotografii se nepodařilo nahrát: ${uploadError.message}.${cleanupMessage}`);
+        setSaving(false);
+        return;
+      }
+      uploadedPaths.push(path);
+    }
+
     const values = {
-      ...form,
+      case_type: form.case_type,
       case_number: form.case_number.trim(),
       person_name: form.person_name.trim(),
       age: form.age ? Number(form.age) : null,
       summary: form.summary.trim(),
+      aliases: form.aliases.trim(),
+      reward: form.reward.trim(),
+      build: form.build.trim(),
+      origin: form.origin.trim(),
+      height_weight: form.height_weight.trim(),
+      hair_eyes: form.hair_eyes.trim(),
+      charges: form.charges.split("\n").map((charge) => charge.trim()).filter(Boolean),
       physical_description: form.physical_description.trim(),
       last_seen_location: form.last_seen_location.trim(),
       last_seen_date: form.last_seen_date || null,
       contact_information: form.contact_information.trim(),
-      photo_url: form.photo_url.trim(),
+      photo_url: "",
+      photo_paths: [...form.photo_paths, ...uploadedPaths],
       expires_on: form.expires_on || null,
       status,
     };
@@ -110,11 +178,25 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       : await client.from("wanted_cases").insert({ ...values, created_by: userId }).select("id").single();
 
     if (result.error) {
-      setError(`Případ se nepodařilo uložit: ${result.error.message}`);
+      const cleanup = uploadedPaths.length
+        ? await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(uploadedPaths)
+        : null;
+      const cleanupMessage = cleanup?.error
+        ? ` Nahrané fotografie se nepodařilo uklidit: ${cleanup.error.message}`
+        : "";
+      setError(`Případ se nepodařilo uložit: ${result.error.message}.${cleanupMessage}`);
       setSaving(false);
       return;
     }
 
+    const originalPhotos = cases.find((item) => item.id === editingId)?.photo_paths ?? [];
+    const removedPaths = originalPhotos.filter((path) =>
+      !form.photo_paths.includes(path) && !path.startsWith("http")
+    );
+    if (removedPaths.length) {
+      const { error: removeError } = await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(removedPaths);
+      if (removeError) setError(`Případ byl uložen, ale některé staré fotografie se nepodařilo odebrat: ${removeError.message}`);
+    }
     setNotice(status === "published" ? "Případ byl zveřejněn." : status === "resolved" ? "Případ byl uzavřen." : "Případ byl uložen ke schválení.");
     resetForm();
     await loadCases();
@@ -140,6 +222,11 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       setError(`Případ se nepodařilo odstranit: ${deleteError.message}`);
       return;
     }
+    const paths = item.photo_paths.filter((path) => !path.startsWith("http"));
+    if (paths.length) {
+      const { error: storageError } = await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(paths);
+      if (storageError) setError(`Případ byl odstraněn, ale fotografie se nepodařilo odebrat: ${storageError.message}`);
+    }
     setNotice("Případ byl odstraněn.");
     await loadCases();
   };
@@ -147,17 +234,25 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
   const editCase = (item: WantedCase) => {
     setEditingId(item.id);
     setEditingStatus(item.status);
+    setSelectedImages([]);
     setForm({
       case_type: item.case_type,
       case_number: item.case_number,
       person_name: item.person_name,
       age: item.age === null ? "" : String(item.age),
       summary: item.summary,
+      aliases: item.aliases,
+      reward: item.reward,
+      build: item.build,
+      origin: item.origin,
+      height_weight: item.height_weight,
+      hair_eyes: item.hair_eyes,
+      charges: item.charges.join("\n"),
       physical_description: item.physical_description,
       last_seen_location: item.last_seen_location,
       last_seen_date: item.last_seen_date ?? "",
       contact_information: item.contact_information,
-      photo_url: item.photo_url,
+      photo_paths: item.photo_paths.length ? item.photo_paths : item.photo_url ? [item.photo_url] : [],
       expires_on: item.expires_on ?? "",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -187,13 +282,13 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               <Field label="Jméno osoby" id="wanted-person-name">
                 <Input id="wanted-person-name" required maxLength={120} value={form.person_name} onChange={(event) => setForm({ ...form, person_name: event.target.value })} />
               </Field>
-              <Field label="Věk (volitelné)" id="wanted-person-age">
+              <Field label="Věk" id="wanted-person-age">
                 <Input id="wanted-person-age" type="number" min={0} max={120} value={form.age} onChange={(event) => setForm({ ...form, age: event.target.value })} />
               </Field>
-              <Field label="Fotografie – adresa obrázku (volitelné)" id="wanted-photo">
-                <Input id="wanted-photo" type="url" maxLength={2000} value={form.photo_url} onChange={(event) => setForm({ ...form, photo_url: event.target.value })} placeholder="https://…" />
+              <Field label={`Fotografie (max. ${maxPhotos}, JPG/PNG/WebP/GIF do 10 MB)`} id="wanted-photos">
+                <Input id="wanted-photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={selectImages} disabled={form.photo_paths.length + selectedImages.length >= maxPhotos} />
               </Field>
-              <Field label="Platnost do (volitelné)" id="wanted-expires">
+              <Field label="Platnost do" id="wanted-expires">
                 <Input id="wanted-expires" type="date" value={form.expires_on} onChange={(event) => setForm({ ...form, expires_on: event.target.value })} />
               </Field>
               <Field label="Místo posledního spatření" id="wanted-location">
@@ -202,12 +297,49 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               <Field label="Datum posledního spatření" id="wanted-date">
                 <Input id="wanted-date" type="date" value={form.last_seen_date} onChange={(event) => setForm({ ...form, last_seen_date: event.target.value })} />
               </Field>
+              <Field label="Přezdívky" id="wanted-aliases">
+                <Input id="wanted-aliases" maxLength={300} value={form.aliases} onChange={(event) => setForm({ ...form, aliases: event.target.value })} />
+              </Field>
+              <Field label="Odměna" id="wanted-reward">
+                <Input id="wanted-reward" maxLength={100} value={form.reward} onChange={(event) => setForm({ ...form, reward: event.target.value })} placeholder="Např. 250 000 $" />
+              </Field>
+              <Field label="Postava / stavba" id="wanted-build">
+                <Input id="wanted-build" maxLength={200} value={form.build} onChange={(event) => setForm({ ...form, build: event.target.value })} />
+              </Field>
+              <Field label="Původ" id="wanted-origin">
+                <Input id="wanted-origin" maxLength={200} value={form.origin} onChange={(event) => setForm({ ...form, origin: event.target.value })} />
+              </Field>
+              <Field label="Výška / váha" id="wanted-height-weight">
+                <Input id="wanted-height-weight" maxLength={100} value={form.height_weight} onChange={(event) => setForm({ ...form, height_weight: event.target.value })} />
+              </Field>
+              <Field label="Vlasy / oči" id="wanted-hair-eyes">
+                <Input id="wanted-hair-eyes" maxLength={200} value={form.hair_eyes} onChange={(event) => setForm({ ...form, hair_eyes: event.target.value })} />
+              </Field>
             </div>
+            {(form.photo_paths.length > 0 || selectedImages.length > 0) && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {form.photo_paths.map((path) => (
+                  <div key={path} className="relative">
+                    <img src={photoUrl(path)} alt="Fotografie osoby" className="h-28 w-full rounded border object-cover" />
+                    <Button type="button" size="icon" variant="destructive" className="absolute right-1 top-1 h-7 w-7" aria-label="Odebrat fotografii" onClick={() => setForm((current) => ({ ...current, photo_paths: current.photo_paths.filter((photo) => photo !== path) }))}><X className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+                {selectedImages.map((file, index) => (
+                  <div key={`${file.name}-${index}`} className="relative">
+                    <img src={imagePreviews[index]} alt={file.name} className="h-28 w-full rounded border object-cover" />
+                    <Button type="button" size="icon" variant="destructive" className="absolute right-1 top-1 h-7 w-7" aria-label={`Odebrat ${file.name}`} onClick={() => setSelectedImages((current) => current.filter((_, fileIndex) => fileIndex !== index))}><X className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+              </div>
+            )}
             <Field label="Stručné informace" id="wanted-summary">
               <Textarea id="wanted-summary" required maxLength={600} rows={3} value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} />
             </Field>
-            <Field label="Popis osoby (volitelné)" id="wanted-description">
+            <Field label="Popis osoby" id="wanted-description">
               <Textarea id="wanted-description" maxLength={3000} rows={4} value={form.physical_description} onChange={(event) => setForm({ ...form, physical_description: event.target.value })} />
+            </Field>
+            <Field label="Obvinění / trestné činy (každý na samostatný řádek)" id="wanted-charges">
+              <Textarea id="wanted-charges" maxLength={3000} rows={3} value={form.charges} onChange={(event) => setForm({ ...form, charges: event.target.value })} />
             </Field>
             <Field label="Kontakt / instrukce pro veřejnost" id="wanted-contact">
               <Textarea id="wanted-contact" required maxLength={500} rows={2} value={form.contact_information} onChange={(event) => setForm({ ...form, contact_information: event.target.value })} placeholder="Oficiální kontakt nebo pokyn, kam předat informace." />
@@ -216,11 +348,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               Nezveřejňujte soukromé adresy, neověřené informace ani údaje, které by mohly ohrozit osobu či vyšetřování.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Button
-                type="submit"
-                value={isAdmin ? editingStatus === "resolved" ? "resolved" : "published" : "pending"}
-                disabled={saving}
-              >
+              <Button type="submit" value={isAdmin ? editingStatus === "resolved" ? "resolved" : "published" : "pending"} disabled={saving}>
                 {saving ? "Ukládám…" : isAdmin ? editingStatus === "resolved" ? "Uložit změny (uzavřeno)" : "Uložit a zveřejnit" : "Odeslat ke schválení"}
               </Button>
               {isAdmin && <Button type="submit" value="draft" variant="outline" disabled={saving}>Uložit koncept</Button>}

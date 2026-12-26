@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import SiteContentAdmin from "@/components/SiteContentAdmin";
 import WebPermissionAdmin from "@/components/WebPermissionAdmin";
 import WantedAdmin from "@/components/WantedAdmin";
+import HomeAnnouncementAdmin from "@/components/HomeAnnouncementAdmin";
 import {
   Dialog,
   DialogContent,
@@ -33,13 +34,14 @@ type MediaAdminProps = {
   activation?: boolean;
 };
 
-type AdminSection = "media" | "command" | "endofwatch" | "wanted" | "permissions";
+type AdminSection = "media" | "announcements" | "command" | "endofwatch" | "wanted" | "permissions";
 
 type WebPermissions = {
   can_manage_media: boolean;
   can_manage_command: boolean;
   can_manage_end_of_watch: boolean;
   can_manage_wanted: boolean;
+  can_manage_announcements: boolean;
 };
 
 type ReleaseForm = {
@@ -142,6 +144,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     can_manage_command: false,
     can_manage_end_of_watch: false,
     can_manage_wanted: false,
+    can_manage_announcements: false,
   });
   const [activeSection, setActiveSection] = useState<AdminSection>("media");
   const [releases, setReleases] = useState<MediaPressRelease[]>([]);
@@ -217,7 +220,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     let active = true;
     client
       .from("media_profiles")
-      .select("role, can_manage_media, can_manage_command, can_manage_end_of_watch, can_manage_wanted")
+      .select("role, can_manage_media, can_manage_command, can_manage_end_of_watch, can_manage_wanted, can_manage_announcements")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data, error: profileError }) => {
@@ -238,6 +241,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           can_manage_command: data.can_manage_command,
           can_manage_end_of_watch: data.can_manage_end_of_watch,
           can_manage_wanted: data.can_manage_wanted,
+          can_manage_announcements: data.can_manage_announcements,
         });
       });
 
@@ -250,6 +254,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const canManageCommand = role === "admin" || permissions.can_manage_command;
   const canManageEndOfWatch = role === "admin" || permissions.can_manage_end_of_watch;
   const canManageWanted = role === "admin" || permissions.can_manage_wanted;
+  const canManageAnnouncements = role === "admin" || permissions.can_manage_announcements;
 
   useEffect(() => {
     if (role && canManageMedia) void loadReleases();
@@ -258,17 +263,19 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   useEffect(() => {
     if (!role) return;
     if (activeSection === "media" && !canManageMedia) {
-      setActiveSection(canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
+      setActiveSection(canManageAnnouncements ? "announcements" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
     } else if (activeSection === "command" && !canManageCommand) {
-      setActiveSection(canManageMedia ? "media" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
+      setActiveSection(canManageMedia ? "media" : canManageAnnouncements ? "announcements" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
     } else if (activeSection === "endofwatch" && !canManageEndOfWatch) {
-      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageWanted ? "wanted" : "media");
+      setActiveSection(canManageMedia ? "media" : canManageAnnouncements ? "announcements" : canManageCommand ? "command" : canManageWanted ? "wanted" : "media");
     } else if (activeSection === "wanted" && !canManageWanted) {
-      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "media");
+      setActiveSection(canManageMedia ? "media" : canManageAnnouncements ? "announcements" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "media");
+    } else if (activeSection === "announcements" && !canManageAnnouncements) {
+      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
     } else if (activeSection === "permissions" && role !== "admin") {
-      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "wanted");
+      setActiveSection(canManageMedia ? "media" : canManageAnnouncements ? "announcements" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "wanted");
     }
-  }, [activeSection, canManageCommand, canManageEndOfWatch, canManageMedia, canManageWanted, role]);
+  }, [activeSection, canManageAnnouncements, canManageCommand, canManageEndOfWatch, canManageMedia, canManageWanted, role]);
 
   const handleSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -730,6 +737,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           {canManageMedia && (
             <Button type="button" variant={activeSection === "media" ? "default" : "outline"} onClick={() => setActiveSection("media")}>
               Média
+            </Button>
+          )}
+          {canManageAnnouncements && (
+            <Button type="button" variant={activeSection === "announcements" ? "default" : "outline"} onClick={() => setActiveSection("announcements")}>
+              Oznámení úvodní stránky
             </Button>
           )}
           {canManageCommand && (
@@ -1396,7 +1408,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           <WebPermissionAdmin client={client} />
         )}
 
-        {!canManageMedia && !canManageCommand && !canManageEndOfWatch && !canManageWanted && (
+        {activeSection === "announcements" && canManageAnnouncements && client && session && (
+          <HomeAnnouncementAdmin client={client} userId={session.user.id} isAdmin={role === "admin"} />
+        )}
+
+        {!canManageMedia && !canManageAnnouncements && !canManageCommand && !canManageEndOfWatch && !canManageWanted && (
           <Card>
             <CardHeader>
               <CardTitle>Účet zatím nemá přiřazený přístup</CardTitle>

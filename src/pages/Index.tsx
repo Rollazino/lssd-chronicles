@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { NavLink } from "react-router-dom";
-function ScrollToTopNavLink(props: any) {
-  const handleClick = useCallback((e: any) => {
-    if (props.onClick) props.onClick(e);
+import { NavLink, type NavLinkProps } from "react-router-dom";
+function ScrollToTopNavLink(props: NavLinkProps) {
+  const handleClick = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
+    props.onClick?.(e);
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [props]);
   return <NavLink {...props} onClick={handleClick} />;
 }
 
-function ScrollToMediaSectionNavLink(props: any) {
-  const handleClick = useCallback((e: any) => {
-    if (props.onClick) props.onClick(e);
+function ScrollToMediaSectionNavLink(props: NavLinkProps) {
+  const handleClick = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
+    props.onClick?.(e);
     setTimeout(() => {
       const el = document.getElementById("media-vozovy-park");
       if (el) {
@@ -25,9 +25,9 @@ function ScrollToMediaSectionNavLink(props: any) {
   }, [props]);
   return <NavLink {...props} onClick={handleClick} />;
 }
-function ScrollToUniformSectionNavLink(props: any) {
-  const handleClick = useCallback((e: any) => {
-    if (props.onClick) props.onClick(e);
+function ScrollToUniformSectionNavLink(props: NavLinkProps) {
+  const handleClick = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
+    props.onClick?.(e);
     setTimeout(() => {
       const el = document.getElementById("uniform-showcase");
       if (el) {
@@ -49,13 +49,15 @@ import { isSeptemberRemembrancePeriod } from "@/lib/remembrance";
 import { isMovemberPeriod } from "@/lib/movember";
 import { isNewStationAnnouncementPeriod } from "@/lib/new-station";
 import { useLocalization } from "@/lib/localization-context";
-import { getSupabaseClient, type MediaPressRelease } from "@/lib/supabase";
+import { getSupabaseClient } from "@/lib/supabase";
+import type { HomeAnnouncement } from "@/lib/home-announcements";
 import { recordPublicContentView } from "@/lib/public-content";
 
 //low - aktualizace, medium - důležité, high - priorita
 
-type HomeAnnouncement = {
+type HomeAnnouncementCard = {
   id?: string;
+  databaseId?: string;
   date: string;
   title: string;
   description: string;
@@ -70,7 +72,7 @@ const Index = () => {
   const { language, t } = useLocalization();
   const client = getSupabaseClient();
 
-  const announcements: HomeAnnouncement[] = [
+  const announcements: HomeAnnouncementCard[] = [
     {
       date: "2026-07-05",
       title: "Odchod do výslužby - Sergeant II James Hathron",
@@ -133,46 +135,41 @@ const Index = () => {
     },
   ];
 
-  const [publishedAnnouncements, setPublishedAnnouncements] = useState<MediaPressRelease[]>([]);
+  const [publishedAnnouncements, setPublishedAnnouncements] = useState<HomeAnnouncement[]>([]);
   useEffect(() => {
     if (!client) return;
     let active = true;
     client
-      .from("media_press_releases")
-      .select("id, date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, status, image_paths, created_by, created_at, view_count")
+      .from("public_home_announcements")
+      .select("id, date, title, excerpt, content, author, priority, image_paths, view_count")
       .eq("status", "published")
       .order("date", { ascending: false })
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
-          console.error("Unable to load public announcements for the home page:", error.message);
+          console.error("Unable to load public home announcements:", error.message);
         } else {
-          setPublishedAnnouncements((data ?? []) as MediaPressRelease[]);
+          setPublishedAnnouncements((data ?? []) as HomeAnnouncement[]);
         }
       });
     return () => { active = false; };
   }, [client]);
 
-  const databaseAnnouncements: HomeAnnouncement[] = publishedAnnouncements.map((release) => {
-    const sectionImages = release.sections.flatMap((section) => section.image_paths ?? []);
-    const imagePaths = [...release.image_paths, ...sectionImages];
-    return {
-      id: release.id,
-      date: release.date,
-      title: release.title,
-      description: release.excerpt,
-      content: release.sections.length
-        ? release.sections.map((section) => `${section.title}\n${section.content}`).join("\n\n")
-        : release.content,
-      author: release.author,
-      priority: release.is_important ? "medium" : "low",
-      images: imagePaths.map((path) =>
-        client?.storage.from("media-press-release-images").getPublicUrl(path).data.publicUrl ?? path
-      ),
-      viewCount: release.view_count ?? 0,
-    };
-  });
-  const allAnnouncements: HomeAnnouncement[] = [
+  const databaseAnnouncements: HomeAnnouncementCard[] = publishedAnnouncements.map((item) => ({
+    id: `announcement-${item.id}`,
+    databaseId: item.id,
+    date: item.date,
+    title: item.title,
+    description: item.excerpt,
+    content: item.content,
+    author: item.author,
+    priority: item.priority,
+    images: item.image_paths.map((path) =>
+      client?.storage.from("media-press-release-images").getPublicUrl(path).data.publicUrl ?? path
+    ),
+    viewCount: item.view_count,
+  }));
+  const allAnnouncements: HomeAnnouncementCard[] = [
     ...databaseAnnouncements,
     ...announcements,
   ].sort((a, b) => b.date.localeCompare(a.date));
@@ -384,7 +381,7 @@ const Index = () => {
       </section>
 
       {/* Recent Announcements */}
-      <section className="py-16 bg-muted/30">
+      <section id="oznameni" className="py-16 bg-muted/30">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-12">
@@ -466,11 +463,11 @@ const Index = () => {
                         onClick={() => {
                           const opening = expandedIndex !== index;
                           setExpandedIndex(opening ? index : null);
-                          if (opening && announcement.id && client) {
-                            void recordPublicContentView(client, "article", announcement.id).then((incremented) => {
+                          if (opening && announcement.databaseId && client) {
+                            void recordPublicContentView(client, "announcement", announcement.databaseId).then((incremented) => {
                               if (incremented) {
                                 setPublishedAnnouncements((current) => current.map((item) =>
-                                  item.id === announcement.id
+                                  item.id === announcement.databaseId
                                     ? { ...item, view_count: (item.view_count ?? 0) + 1 }
                                     : item
                                 ));
