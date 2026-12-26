@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { defaultEndOfWatchStaff } from "@/lib/default-site-content";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { isEndOfWatchContent, type EndOfWatchContent } from "@/lib/site-content";
+import { formatExperience } from "@/lib/experience";
 
 const formatDate = (dateStr: string, language: Language) => {
   const date = new Date(dateStr);
@@ -128,7 +129,7 @@ const EndOfWatch = () => {
                   <div className="flex items-center space-x-2">
                     <Calendar className="h-4 w-4 text-gray-400" />
                     <span className="text-sm font-medium text-gray-300">
-                      Praxe: {officer.experience}
+                      Praxe: {formatExperience(officer.experience)}
                     </span>
                   </div>
                   <p className="leading-relaxed text-gray-300 italic">

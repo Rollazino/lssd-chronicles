@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { defaultCommandStaff, defaultSupervisorStaff } from "@/lib/default-site-content";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { isCommandContent, type CommandContent } from "@/lib/site-content";
+import { formatExperience } from "@/lib/experience";
 
 // Adjusted z-index of the overlay to ensure Navigation is clickable
 {/*
@@ -149,7 +150,7 @@ const Command = () => {
                     <div className="flex items-center space-x-2">
                       <Calendar className={`h-4 w-4 ${isDead ? "text-gray-400" : "text-accent"}`} />
                       <span className={`text-sm font-medium ${isDead ? "text-gray-300" : ""}`}>
-                        Praxe: {officer.experience}
+                        Praxe: {formatExperience(officer.experience)}
                       </span>
                     </div>
                     <p className={`leading-relaxed ${isDead ? "text-gray-300 italic" : "text-muted-foreground"}`}>
@@ -240,7 +241,7 @@ const Command = () => {
                     <div className="flex items-center space-x-2">
                       <Calendar className={`h-4 w-4 ${isDead ? "text-gray-400" : "text-accent"}`} />
                       <span className={`text-sm font-medium ${isDead ? "text-gray-300" : ""}`}>
-                        Praxe: {officer.experience}
+                        Praxe: {formatExperience(officer.experience)}
                       </span>
                     </div>
                     <p className={`leading-relaxed ${isDead ? "text-gray-300 italic" : "text-muted-foreground"}`}>

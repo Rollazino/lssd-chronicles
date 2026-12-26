@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import ProfileImageCropper from "@/components/ProfileImageCropper";
 import { defaultCommandStaff, defaultEndOfWatchStaff, defaultSupervisorStaff } from "@/lib/default-site-content";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
+import { formatExperience } from "@/lib/experience";
 import {
   COMMAND_STAFF_RANKS,
   END_OF_WATCH_RANKS,
@@ -369,6 +370,26 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
     await loadSubmissions();
   };
 
+  const editRejectedSubmission = (submission: ContentSubmission) => {
+    if (submission.section !== section || !canEdit) return;
+
+    if (submission.section === "command" && isCommandContent(submission.content)) {
+      setCommandContent(submission.content);
+      setSelectedGroup("commandStaff");
+      setSelectedIndex(0);
+    } else if (submission.section === "endofwatch" && isEndOfWatchContent(submission.content)) {
+      setEndOfWatchContent(submission.content);
+      setSelectedIndex(0);
+    } else {
+      setError("Vrácený návrh má neplatný formát a nelze jej upravit.");
+      return;
+    }
+
+    setError("");
+    setNotice("Vrácený návrh je načtený. Po úpravě ho můžete znovu odeslat ke schválení.");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const selectedLabel = (officer: CommandOfficer | EndOfWatchOfficer | undefined, index: number) =>
     officer?.name.trim() || `Nový profil ${index + 1}`;
 
@@ -439,7 +460,8 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                           </select>
                         </ContentField>
                         <ContentField label="Praxe">
-                          <Input value={selectedCommandOfficer.experience} onChange={(event) => updateCommandOfficer({ experience: event.target.value })} maxLength={120} />
+                          <Input value={selectedCommandOfficer.experience} onChange={(event) => updateCommandOfficer({ experience: event.target.value })} placeholder="např. 4 nebo 4 roky služby" maxLength={120} />
+                          <p className="text-xs text-muted-foreground">U samotného čísla se tvar rok/roky/let doplní automaticky.</p>
                         </ContentField>
                         <ContentField label="Fotografie">
                           <Input value={selectedCommandOfficer.image} onChange={(event) => updateCommandOfficer({ image: event.target.value })} placeholder="/images/..." />
@@ -498,7 +520,8 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                           <Input type="date" value={selectedEndOfWatchOfficer.dateOfDeath} onChange={(event) => updateEndOfWatchOfficer({ dateOfDeath: event.target.value })} />
                         </ContentField>
                         <ContentField label="Praxe">
-                          <Input value={selectedEndOfWatchOfficer.experience} onChange={(event) => updateEndOfWatchOfficer({ experience: event.target.value })} maxLength={120} />
+                          <Input value={selectedEndOfWatchOfficer.experience} onChange={(event) => updateEndOfWatchOfficer({ experience: event.target.value })} placeholder="např. 4 nebo 4 roky služby" maxLength={120} />
+                          <p className="text-xs text-muted-foreground">U samotného čísla se tvar rok/roky/let doplní automaticky.</p>
                         </ContentField>
                         <ContentField label="Fotografie">
                           <Input value={selectedEndOfWatchOfficer.image} onChange={(event) => updateEndOfWatchOfficer({ image: event.target.value })} placeholder="/images/..." />
@@ -567,7 +590,7 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                                 </div>
                               </div>
                               <p className="mt-3 whitespace-pre-wrap text-sm">{officer.description}</p>
-                              {officer.experience && <p className="mt-2 text-sm text-muted-foreground">Praxe: {officer.experience}</p>}
+                              {officer.experience && <p className="mt-2 text-sm text-muted-foreground">Praxe: {formatExperience(officer.experience)}</p>}
                               {officer.achievements.length > 0 && (
                                 <ul className="mt-2 list-inside list-disc text-sm">
                                   {officer.achievements.map((achievement, achievementIndex) => (
@@ -589,7 +612,7 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                   </div>
                   <div className="flex gap-2">
                     <Button type="button" size="sm" disabled={!changes} onClick={() => void reviewSubmission(submission, "approved")}>Schválit</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => void reviewSubmission(submission, "rejected")}>Zamítnout</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => void reviewSubmission(submission, "rejected")}>Vrátit k úpravě</Button>
                   </div>
                 </div>
               );
@@ -598,22 +621,27 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
         </Card>
       )}
 
-      {!isAdmin && submissions.length > 0 && (
+      {submissions.some((submission) => submission.created_by === userId) && (
         <Card>
           <CardHeader>
             <CardTitle>Moje návrhy</CardTitle>
             <CardDescription>Stav odeslaných změn Commandu a End of Watch.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {submissions.map((submission) => (
+            {submissions.filter((submission) => submission.created_by === userId).map((submission) => (
               <div key={submission.id} className="flex flex-wrap items-center justify-between gap-3 rounded border p-3">
                 <div>
                   <p className="font-medium">{submission.section === "command" ? "Command" : "End of Watch"}</p>
                   <p className="text-xs text-muted-foreground">{new Date(submission.created_at).toLocaleString()}</p>
                 </div>
                 <Badge variant={submission.status === "approved" ? "default" : submission.status === "rejected" ? "destructive" : "secondary"}>
-                  {submission.status === "approved" ? "Schváleno" : submission.status === "rejected" ? "Zamítnuto" : "Čeká na schválení"}
+                  {submission.status === "approved" ? "Schváleno" : submission.status === "rejected" ? "Vráceno k úpravě" : "Čeká na schválení"}
                 </Badge>
+                {submission.status === "rejected" && submission.section === section && canEdit && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => editRejectedSubmission(submission)}>
+                    Upravit a znovu odeslat
+                  </Button>
+                )}
               </div>
             ))}
           </CardContent>

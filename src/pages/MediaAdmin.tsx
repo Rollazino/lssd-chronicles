@@ -1411,7 +1411,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     <main className="container mx-auto min-h-[60vh] px-4 py-12">
       <div className="mx-auto mb-6 max-w-5xl">
         <Button asChild variant="ghost" size="sm">
-          <Link to="/media"><ArrowLeft className="mr-2 h-4 w-4" /> Zpět na Media</Link>
+          <Link to="/"><ArrowLeft className="mr-2 h-4 w-4" /> Zpět na hlavní stránku</Link>
         </Button>
       </div>
       {children}
