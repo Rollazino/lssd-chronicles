@@ -2,6 +2,7 @@ alter table public.wanted_cases
   add column if not exists photo_positions jsonb not null default '[]'::jsonb
     check (jsonb_typeof(photo_positions) = 'array');
 
+drop view if exists public.public_wanted_cases;
 create or replace view public.public_wanted_cases
 with (security_barrier = true)
 as

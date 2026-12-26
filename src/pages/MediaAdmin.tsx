@@ -873,7 +873,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                   <Input
                     id="release-author-name"
                     maxLength={75}
-                    placeholder="Např. Jan Novák"
+                    placeholder="Např. Jayden Sinns"
                     required
                     value={form.authorName}
                     onChange={(event) => setForm({ ...form, authorName: event.target.value })}

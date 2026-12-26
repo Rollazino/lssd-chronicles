@@ -8,6 +8,7 @@ alter table public.wanted_cases
   add constraint wanted_cases_alert_level_check
   check (alert_level in ('standard', 'elevated', 'high', 'critical'));
 
+drop view if exists public.public_wanted_cases;
 create or replace view public.public_wanted_cases
 with (security_barrier = true)
 as

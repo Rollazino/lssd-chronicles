@@ -147,6 +147,7 @@ revoke select on public.wanted_cases from anon;
 grant select on public.wanted_cases to authenticated;
 grant insert, update, delete on public.wanted_cases to authenticated;
 
+drop view if exists public.public_wanted_cases;
 create or replace view public.public_wanted_cases
 with (security_barrier = true)
 as

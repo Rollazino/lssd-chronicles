@@ -125,6 +125,7 @@ create trigger set_home_announcement_updated_at
   before insert or update on public.home_announcements
   for each row execute procedure public.set_home_announcement_updated_at();
 
+drop view if exists public.public_home_announcements;
 create or replace view public.public_home_announcements
 with (security_barrier = true)
 as
@@ -150,6 +151,7 @@ alter table public.wanted_cases
 alter table public.wanted_cases
   add constraint wanted_cases_photo_paths_limit check (cardinality(photo_paths) <= 8);
 
+drop view if exists public.public_wanted_cases;
 create or replace view public.public_wanted_cases
 with (security_barrier = true)
 as
