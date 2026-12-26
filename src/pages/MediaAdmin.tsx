@@ -127,6 +127,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const [releases, setReleases] = useState<MediaPressRelease[]>([]);
   const [form, setForm] = useState<ReleaseForm>(emptyForm());
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState<MediaPressRelease["status"] | null>(null);
   const [previewRelease, setPreviewRelease] = useState<MediaPressRelease | null>(null);
   const [existingImagePaths, setExistingImagePaths] = useState<string[]>([]);
   const [originalImagePaths, setOriginalImagePaths] = useState<string[]>([]);
@@ -282,6 +283,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const resetForm = () => {
     setForm(emptyForm());
     setEditingId(null);
+    setEditingStatus(null);
     setExistingImagePaths([]);
     setOriginalImagePaths([]);
     setSelectedImages([]);
@@ -314,7 +316,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const getImageUrl = (path: string) =>
     client?.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl ?? "";
 
-  const persistRelease = async (status: "draft" | "pending") => {
+  const persistRelease = async (status: MediaPressRelease["status"]) => {
     if (!client || !session) return;
     if (!form.rank.trim()) {
       setError("Zadejte hodnost autora.");
@@ -467,7 +469,13 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       }
     }
 
-    setNotice(status === "pending" ? "Zpráva byla odeslána ke schválení." : "Koncept byl uložen.");
+    setNotice(
+      status === "published"
+        ? "Zveřejněná zpráva byla aktualizována."
+        : status === "pending"
+          ? "Zpráva byla odeslána ke schválení."
+          : "Koncept byl uložen.",
+    );
     resetForm();
     await loadReleases();
     setSaving(false);
@@ -517,6 +525,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const editRelease = (release: MediaPressRelease) => {
     const parsedAuthor = parseAuthor(release.author);
     setEditingId(release.id);
+    setEditingStatus(release.status);
     setForm({
       title: release.title,
       date: release.date,
@@ -672,9 +681,17 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
 
         <Card>
           <CardHeader>
-            <CardTitle>{editingId ? "Upravit tiskovou zprávu" : "Nová tisková zpráva"}</CardTitle>
+            <CardTitle>
+              {editingStatus === "published"
+                ? "Upravit zveřejněnou tiskovou zprávu"
+                : editingId
+                  ? "Upravit tiskovou zprávu"
+                  : "Nová tisková zpráva"}
+            </CardTitle>
             <CardDescription>
-              Uložený koncept není veřejný. Odeslaná zpráva se zobrazí na Media až po schválení správcem.
+              {editingStatus === "published"
+                ? "Uložené změny se ihned projeví u zveřejněné zprávy."
+                : "Uložený koncept není veřejný. Odeslaná zpráva se zobrazí na Media až po schválení správcem."}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -682,7 +699,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
               className="space-y-5"
               onSubmit={(event) => {
                 event.preventDefault();
-                void persistRelease("pending");
+                void persistRelease(editingStatus === "published" ? "published" : "pending");
               }}
             >
               <div className="grid gap-5 md:grid-cols-2">
@@ -1078,18 +1095,23 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                   <Eye className="mr-2 h-4 w-4" /> Náhled článku
                 </Button>
                 <Button type="submit" disabled={saving}>
-                  <Send className="mr-2 h-4 w-4" /> {saving ? "Odesílám…" : "Odeslat ke schválení"}
+                  <Send className="mr-2 h-4 w-4" />
+                  {saving
+                    ? editingStatus === "published" ? "Aktualizuji…" : "Odesílám…"
+                    : editingStatus === "published" ? "Aktualizovat zveřejněnou zprávu" : "Odeslat ke schválení"}
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={(event) => {
-                    if (event.currentTarget.form?.reportValidity()) void persistRelease("draft");
-                  }}
-                >
-                  Uložit koncept
-                </Button>
+                {editingStatus !== "published" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={(event) => {
+                      if (event.currentTarget.form?.reportValidity()) void persistRelease("draft");
+                    }}
+                  >
+                    Uložit koncept
+                  </Button>
+                )}
                 {editingId && <Button type="button" variant="ghost" onClick={resetForm}>Zrušit úpravy</Button>}
               </div>
             </form>
@@ -1129,12 +1151,13 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                       <Eye className="mr-2 h-4 w-4" /> Náhled
                     </Button>
                   )}
-                  {(role === "admin" || release.created_by === session.user.id) &&
-                    release.status !== "published" && (
-                      <Button type="button" variant="outline" size="sm" onClick={() => editRelease(release)}>
-                        <Pencil className="mr-2 h-4 w-4" /> Upravit
-                      </Button>
-                    )}
+                  {(role === "admin" ||
+                    (release.created_by === session.user.id && release.status !== "published")) && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => editRelease(release)}>
+                      <Pencil className="mr-2 h-4 w-4" />
+                      {release.status === "published" ? "Upravit zveřejněnou" : "Upravit"}
+                    </Button>
+                  )}
                   {role === "admin" && release.status === "pending" && (
                     <>
                       <Button type="button" size="sm" onClick={() => void updateStatus(release, "published")}>

@@ -48,6 +48,7 @@ After running the original migration, also run `supabase/migrations/202612240002
 ## Workflow
 
 - Contributors can save drafts, edit their own unpublished submissions, and submit them for approval.
+- Administrators can edit published releases; saving an edit updates the public article immediately without changing its published status.
 - Only administrators can approve, return, or delete submissions.
 - Only `published` rows are visible to visitors. Row-level security enforces this in the database, not just in the UI.
 - Release images are uploaded to Supabase Storage; the database stores only their storage paths.
