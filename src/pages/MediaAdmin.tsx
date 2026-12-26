@@ -13,6 +13,7 @@ import SiteContentAdmin from "@/components/SiteContentAdmin";
 import WebPermissionAdmin from "@/components/WebPermissionAdmin";
 import WantedAdmin from "@/components/WantedAdmin";
 import HomeAnnouncementAdmin from "@/components/HomeAnnouncementAdmin";
+import { notifyApproval } from "@/lib/approval-notifications";
 import {
   Dialog,
   DialogContent,
@@ -532,6 +533,15 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     );
     resetForm();
     await loadReleases();
+    if (status === "pending") {
+      const notificationError = await notifyApproval(client, "media", result.data.id);
+      if (notificationError) {
+        setError((current) => [
+          current,
+          `Zpráva byla uložena, ale upozornění na Discord se nepodařilo odeslat: ${notificationError}`,
+        ].filter(Boolean).join(" "));
+      }
+    }
     setSaving(false);
   };
 

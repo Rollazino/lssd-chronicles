@@ -25,7 +25,21 @@ where email = 'admin@example.com';
 
 Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/admin/activate` so they can set their own password. Public sign-up must remain disabled.
 
-Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`, and `supabase/migrations/202612260007_wanted_alert_levels.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, per-photo positioning and alert levels, and aggregate public view counts for database and existing static articles/announcements.
+Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`, `supabase/migrations/202612260007_wanted_alert_levels.sql`, and `supabase/migrations/202612260008_discord_approval_notifications.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, per-photo positioning and alert levels, aggregate public view counts, and private notification deduplication.
+
+## Discord approval notifications
+
+The site can notify a Discord channel whenever a contributor submits a Media article, homepage announcement, wanted/missing-person notice, or Command / End of Watch proposal for approval. Create a webhook in the target channel's **Edit channel → Integrations → Webhooks**, then store its URL as an Edge Function secret. Never put this URL in the frontend or commit it to the repository.
+
+Using the Supabase CLI, set the secret and deploy the function (replace the project reference, URL, and domain):
+
+```sh
+supabase secrets set --project-ref YOUR_PROJECT_REF DISCORD_APPROVAL_WEBHOOK_URL="https://discord.com/api/webhooks/..."
+supabase secrets set --project-ref YOUR_PROJECT_REF SITE_URL="https://YOUR-DOMAIN"
+supabase functions deploy notify-approval --project-ref YOUR_PROJECT_REF
+```
+
+`SITE_URL` is optional and makes the Discord notification link to `/admin`. Supabase supplies the function's Supabase URL and keys. The function verifies the signed-in submitter, confirms the submitted record is still pending and belongs to them, and only then sends the notification. Wanted-person notifications include the case number but not the person's name or contact details. If delivery fails, the submission remains saved and the admin panel displays an error so the Discord setup or delivery can be checked.
 
 ## Web administration and permissions
 

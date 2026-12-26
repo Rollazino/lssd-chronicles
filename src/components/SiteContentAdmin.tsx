@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ProfileImageCropper from "@/components/ProfileImageCropper";
+import { notifyApproval } from "@/lib/approval-notifications";
 import { defaultCommandStaff, defaultEndOfWatchStaff, defaultSupervisorStaff } from "@/lib/default-site-content";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 import { formatExperience } from "@/lib/experience";
@@ -406,9 +407,11 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
     setSaving(true);
     setError("");
     setNotice("");
-    const { error: insertError } = await client
+    const { data: submission, error: insertError } = await client
       .from("site_content_submissions")
-      .insert({ section, content, created_by: userId });
+      .insert({ section, content, created_by: userId })
+      .select("id")
+      .single();
     if (insertError) {
       setError(`Návrh se nepodařilo odeslat ke schválení: ${insertError.message}`);
       setSaving(false);
@@ -417,6 +420,13 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
 
     setNotice("Návrh byl odeslán správci. Veřejná stránka se změní až po schválení.");
     await loadSubmissions();
+    const notificationError = await notifyApproval(client, section, submission.id);
+    if (notificationError) {
+      setError((current) => [
+        current,
+        `Návrh byl odeslán, ale upozornění na Discord se nepodařilo odeslat: ${notificationError}`,
+      ].filter(Boolean).join(" "));
+    }
     setSaving(false);
   };
 

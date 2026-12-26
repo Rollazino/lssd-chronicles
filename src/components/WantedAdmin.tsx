@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { notifyApproval } from "@/lib/approval-notifications";
 import { Eye, X } from "lucide-react";
 import {
   formatRewardDisplay,
@@ -236,6 +237,15 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setNotice(status === "published" ? "Případ byl zveřejněn." : status === "resolved" ? "Případ byl uzavřen." : "Případ byl uložen ke schválení.");
     resetForm();
     await loadCases();
+    if (status === "pending") {
+      const notificationError = await notifyApproval(client, "wanted", result.data.id);
+      if (notificationError) {
+        setError((current) => [
+          current,
+          `Případ byl uložen, ale upozornění na Discord se nepodařilo odeslat: ${notificationError}`,
+        ].filter(Boolean).join(" "));
+      }
+    }
     setSaving(false);
   };
 

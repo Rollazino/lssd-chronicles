@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { notifyApproval } from "@/lib/approval-notifications";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 import { type HomeAnnouncement, type HomeAnnouncementPriority, type HomeAnnouncementStatus } from "@/lib/home-announcements";
 
@@ -166,6 +167,15 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
     setNotice(status === "published" ? "Oznámení bylo zveřejněno." : status === "draft" ? "Koncept byl uložen." : "Oznámení bylo odesláno ke schválení.");
     clearForm();
     await loadAnnouncements();
+    if (status === "pending") {
+      const notificationError = await notifyApproval(client, "announcement", result.data.id);
+      if (notificationError) {
+        setError((current) => [
+          current,
+          `Oznámení bylo uloženo, ale upozornění na Discord se nepodařilo odeslat: ${notificationError}`,
+        ].filter(Boolean).join(" "));
+      }
+    }
     setSaving(false);
   };
 
