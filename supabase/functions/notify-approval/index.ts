@@ -188,13 +188,21 @@ Deno.serve(async (request) => {
   }
 
   if (!discordResponse.ok) {
+    let discordError = "";
+    try {
+      discordError = (await discordResponse.text()).slice(0, 500);
+    } catch {
+      discordError = "";
+    }
     const { error: releaseError } = await serviceClient
       .from("discord_approval_notifications")
       .delete()
       .eq("notification_key", notificationKey);
     return releaseError
       ? jsonResponse(500, { error: "Discord rejected the notification and the retry claim could not be released" })
-      : jsonResponse(502, { error: "Discord notification could not be delivered" });
+      : jsonResponse(502, {
+          error: `Discord rejected the notification (HTTP ${discordResponse.status})${discordError ? `: ${discordError}` : ""}`,
+        });
   }
 
   return jsonResponse(200, { notified: true });

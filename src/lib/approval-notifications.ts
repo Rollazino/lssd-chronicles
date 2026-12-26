@@ -16,5 +16,21 @@ export async function notifyApproval(
     body: { kind, id },
   });
 
-  return error?.message ?? null;
+  if (!error) {
+    return null;
+  }
+
+  const context = "context" in error ? error.context : undefined;
+  if (context instanceof Response) {
+    try {
+      const body = await context.clone().json() as { error?: unknown };
+      if (typeof body.error === "string" && body.error.trim()) {
+        return body.error;
+      }
+    } catch {
+      // Fall through to the SDK message when the response has no JSON body.
+    }
+  }
+
+  return error.message || "The approval notification request failed";
 }
