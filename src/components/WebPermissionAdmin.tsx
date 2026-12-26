@@ -10,6 +10,7 @@ type WebProfile = {
   can_manage_media: boolean;
   can_manage_command: boolean;
   can_manage_end_of_watch: boolean;
+  can_manage_wanted: boolean;
 };
 
 type PermissionField = Exclude<keyof WebProfile, "id" | "email" | "role">;
@@ -18,6 +19,7 @@ const permissionLabels: { field: PermissionField; label: string }[] = [
   { field: "can_manage_media", label: "Média" },
   { field: "can_manage_command", label: "Command" },
   { field: "can_manage_end_of_watch", label: "End of Watch" },
+  { field: "can_manage_wanted", label: "Hledané osoby" },
 ];
 
 type WebPermissionAdminProps = {
@@ -35,7 +37,7 @@ const WebPermissionAdmin = ({ client }: WebPermissionAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("media_profiles")
-      .select("id, email, role, can_manage_media, can_manage_command, can_manage_end_of_watch")
+      .select("id, email, role, can_manage_media, can_manage_command, can_manage_end_of_watch, can_manage_wanted")
       .order("email", { ascending: true });
 
     if (queryError) {
@@ -95,7 +97,7 @@ const WebPermissionAdmin = ({ client }: WebPermissionAdminProps) => {
               <p className="font-medium">{profile.email ?? "Účet bez e-mailu"}</p>
               <p className="text-xs text-muted-foreground">{profile.role === "admin" ? "Správce webu – plný přístup" : "Přispěvatel"}</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {permissionLabels.map(({ field, label }) => (
                 <label key={field} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 p-3 text-sm">
                   <span>{label}</span>

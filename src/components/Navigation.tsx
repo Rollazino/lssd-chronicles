@@ -56,6 +56,7 @@ const Navigation = ({ className }: { className?: string }) => {
     { to: "/command", label: t("command") },
     { to: "/divisions", label: t("divisions") },
     { to: "/media", label: t("media") },
+    { to: "/hledane-osoby", label: "Hledané osoby" },
     { to: "/recruitment", label: t("careers") },
     //{ to: "/community", label: "Komunita" },
     { to: "/contact", label: t("contact") },

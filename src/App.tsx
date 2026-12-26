@@ -20,7 +20,9 @@ import NotFound from "./pages/NotFound";
 import EndOfWatch from "./pages/EndOfWatch";
 import SeptemberRemembrance from "./pages/SeptemberRemembrance";
 import Movember from "./pages/Movember";
+import Wanted from "./pages/Wanted";
 import ChristmasDecorations from "./components/ChristmasDecorations";
+import PublicUpdateNotifications from "./components/PublicUpdateNotifications";
 import { isChristmasPeriod } from "./lib/christmas";
 
 const queryClient = new QueryClient();
@@ -39,6 +41,7 @@ const App = () => {
             <div className={`flex min-h-screen flex-col bg-background${showChristmasDecorations ? " christmas-site" : ""}`}>
               {showChristmasDecorations && <ChristmasDecorations />}
               <Navigation />
+              <PublicUpdateNotifications />
               <div className="flex-1">
                 <Routes>
                   <Route path="/" element={<Index />} />
@@ -48,6 +51,7 @@ const App = () => {
                   <Route path="/recruitment" element={<Recruitment />} />
                   <Route path="/community" element={<Community />} />
                   <Route path="/media" element={<Media />} />
+                  <Route path="/hledane-osoby" element={<Wanted />} />
                   <Route path="/admin" element={<MediaAdmin />} />
                   <Route path="/admin/activate" element={<MediaAdmin activation />} />
                   <Route path="/media-admin" element={<Navigate to="/admin" replace />} />

@@ -43,6 +43,7 @@ export type MediaPressRelease = {
   important_icon?: string;
   sections: MediaArticleSection[];
   status: "draft" | "pending" | "published" | "rejected";
+  view_count?: number;
   image_paths: string[];
   created_by: string;
   created_at: string;

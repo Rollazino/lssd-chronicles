@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import SiteContentAdmin from "@/components/SiteContentAdmin";
 import WebPermissionAdmin from "@/components/WebPermissionAdmin";
+import WantedAdmin from "@/components/WantedAdmin";
 import {
   Dialog,
   DialogContent,
@@ -32,12 +33,13 @@ type MediaAdminProps = {
   activation?: boolean;
 };
 
-type AdminSection = "media" | "command" | "endofwatch" | "permissions";
+type AdminSection = "media" | "command" | "endofwatch" | "wanted" | "permissions";
 
 type WebPermissions = {
   can_manage_media: boolean;
   can_manage_command: boolean;
   can_manage_end_of_watch: boolean;
+  can_manage_wanted: boolean;
 };
 
 type ReleaseForm = {
@@ -139,6 +141,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     can_manage_media: false,
     can_manage_command: false,
     can_manage_end_of_watch: false,
+    can_manage_wanted: false,
   });
   const [activeSection, setActiveSection] = useState<AdminSection>("media");
   const [releases, setReleases] = useState<MediaPressRelease[]>([]);
@@ -193,7 +196,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("media_press_releases")
-      .select("id, date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, status, created_by, created_at, image_paths")
+      .select("id, date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, status, created_by, created_at, image_paths, view_count")
       .order("created_at", { ascending: false });
 
     if (queryError) {
@@ -214,7 +217,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     let active = true;
     client
       .from("media_profiles")
-      .select("role, can_manage_media, can_manage_command, can_manage_end_of_watch")
+      .select("role, can_manage_media, can_manage_command, can_manage_end_of_watch, can_manage_wanted")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data, error: profileError }) => {
@@ -234,6 +237,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           can_manage_media: data.can_manage_media,
           can_manage_command: data.can_manage_command,
           can_manage_end_of_watch: data.can_manage_end_of_watch,
+          can_manage_wanted: data.can_manage_wanted,
         });
       });
 
@@ -245,6 +249,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const canManageMedia = role === "admin" || permissions.can_manage_media;
   const canManageCommand = role === "admin" || permissions.can_manage_command;
   const canManageEndOfWatch = role === "admin" || permissions.can_manage_end_of_watch;
+  const canManageWanted = role === "admin" || permissions.can_manage_wanted;
 
   useEffect(() => {
     if (role && canManageMedia) void loadReleases();
@@ -253,15 +258,17 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   useEffect(() => {
     if (!role) return;
     if (activeSection === "media" && !canManageMedia) {
-      setActiveSection(canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "media");
+      setActiveSection(canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
     } else if (activeSection === "command" && !canManageCommand) {
-      setActiveSection(canManageMedia ? "media" : canManageEndOfWatch ? "endofwatch" : "media");
+      setActiveSection(canManageMedia ? "media" : canManageEndOfWatch ? "endofwatch" : canManageWanted ? "wanted" : "media");
     } else if (activeSection === "endofwatch" && !canManageEndOfWatch) {
-      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : "media");
+      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageWanted ? "wanted" : "media");
+    } else if (activeSection === "wanted" && !canManageWanted) {
+      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "media");
     } else if (activeSection === "permissions" && role !== "admin") {
-      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : "endofwatch");
+      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "wanted");
     }
-  }, [activeSection, canManageCommand, canManageEndOfWatch, canManageMedia, role]);
+  }, [activeSection, canManageCommand, canManageEndOfWatch, canManageMedia, canManageWanted, role]);
 
   const handleSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -733,6 +740,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           {canManageEndOfWatch && (
             <Button type="button" variant={activeSection === "endofwatch" ? "default" : "outline"} onClick={() => setActiveSection("endofwatch")}>
               End of Watch
+            </Button>
+          )}
+          {canManageWanted && (
+            <Button type="button" variant={activeSection === "wanted" ? "default" : "outline"} onClick={() => setActiveSection("wanted")}>
+              Hledané osoby
             </Button>
           )}
           {role === "admin" && (
@@ -1216,6 +1228,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                   <h3 className="font-semibold text-primary">{release.title}</h3>
                   <p className="text-sm text-muted-foreground">{release.excerpt}</p>
                   {role === "admin" && <p className="text-xs text-muted-foreground">Autor: {release.author}</p>}
+                  {release.status === "published" && (
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Eye className="h-3.5 w-3.5" /> Zobrazení: {release.view_count ?? 0}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {(role === "admin" || release.created_by === session.user.id) && (
@@ -1371,11 +1388,15 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           />
         )}
 
+        {activeSection === "wanted" && canManageWanted && client && session && (
+          <WantedAdmin client={client} userId={session.user.id} isAdmin={role === "admin"} />
+        )}
+
         {activeSection === "permissions" && role === "admin" && client && (
           <WebPermissionAdmin client={client} />
         )}
 
-        {!canManageMedia && !canManageCommand && !canManageEndOfWatch && (
+        {!canManageMedia && !canManageCommand && !canManageEndOfWatch && !canManageWanted && (
           <Card>
             <CardHeader>
               <CardTitle>Účet zatím nemá přiřazený přístup</CardTitle>

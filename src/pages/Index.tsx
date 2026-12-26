@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -49,13 +49,28 @@ import { isSeptemberRemembrancePeriod } from "@/lib/remembrance";
 import { isMovemberPeriod } from "@/lib/movember";
 import { isNewStationAnnouncementPeriod } from "@/lib/new-station";
 import { useLocalization } from "@/lib/localization-context";
+import { getSupabaseClient, type MediaPressRelease } from "@/lib/supabase";
+import { recordPublicContentView } from "@/lib/public-content";
 
 //low - aktualizace, medium - důležité, high - priorita
 
+type HomeAnnouncement = {
+  id?: string;
+  date: string;
+  title: string;
+  description: string;
+  content: string;
+  author: string;
+  priority: "low" | "medium" | "high";
+  images?: string[];
+  viewCount?: number;
+};
+
 const Index = () => {
   const { language, t } = useLocalization();
+  const client = getSupabaseClient();
 
-  const announcements = [
+  const announcements: HomeAnnouncement[] = [
     {
       date: "2026-07-05",
       title: "Odchod do výslužby - Sergeant II James Hathron",
@@ -118,6 +133,50 @@ const Index = () => {
     },
   ];
 
+  const [publishedAnnouncements, setPublishedAnnouncements] = useState<MediaPressRelease[]>([]);
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    client
+      .from("media_press_releases")
+      .select("id, date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, status, image_paths, created_by, created_at, view_count")
+      .eq("status", "published")
+      .order("date", { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error("Unable to load public announcements for the home page:", error.message);
+        } else {
+          setPublishedAnnouncements((data ?? []) as MediaPressRelease[]);
+        }
+      });
+    return () => { active = false; };
+  }, [client]);
+
+  const databaseAnnouncements: HomeAnnouncement[] = publishedAnnouncements.map((release) => {
+    const sectionImages = release.sections.flatMap((section) => section.image_paths ?? []);
+    const imagePaths = [...release.image_paths, ...sectionImages];
+    return {
+      id: release.id,
+      date: release.date,
+      title: release.title,
+      description: release.excerpt,
+      content: release.sections.length
+        ? release.sections.map((section) => `${section.title}\n${section.content}`).join("\n\n")
+        : release.content,
+      author: release.author,
+      priority: release.is_important ? "medium" : "low",
+      images: imagePaths.map((path) =>
+        client?.storage.from("media-press-release-images").getPublicUrl(path).data.publicUrl ?? path
+      ),
+      viewCount: release.view_count ?? 0,
+    };
+  });
+  const allAnnouncements: HomeAnnouncement[] = [
+    ...databaseAnnouncements,
+    ...announcements,
+  ].sort((a, b) => b.date.localeCompare(a.date));
+
   const quickStats = [
     { icon: Shield, label: t("statsDeputies"), value: "40+" },
     { icon: Users, label: t("statsResidents"), value: "2,1M" },
@@ -128,7 +187,7 @@ const Index = () => {
   const [showAll, setShowAll] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
-  const visibleAnnouncements = showAll ? announcements : announcements.slice(0, 3);
+  const visibleAnnouncements = showAll ? allAnnouncements : allAnnouncements.slice(0, 3);
   const showRemembranceBanner = isSeptemberRemembrancePeriod();
   const showMovemberBanner = isMovemberPeriod();
   const showNewStationBanner = isNewStationAnnouncementPeriod();
@@ -340,7 +399,7 @@ const Index = () => {
 
             <div className="space-y-6">
               {visibleAnnouncements.map((announcement, index) => (
-                <Card key={index} className="hover:shadow-lg transition-shadow">
+                <Card key={announcement.id ?? `${announcement.date}-${announcement.title}`} className="hover:shadow-lg transition-shadow">
                   <CardContent className="p-6">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
@@ -394,16 +453,31 @@ const Index = () => {
                             <div className="mt-6 text-right text-sm italic text-primary">
                               {announcement.author && <>{t("author")}: {announcement.author}</>}
                             </div>
+                            {announcement.viewCount !== undefined && (
+                              <p className="mt-2 flex items-center justify-end gap-1 text-xs not-italic text-muted-foreground">
+                                <Eye className="h-3.5 w-3.5" /> Zobrazení: {announcement.viewCount}
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>
                       <button
                         className="ml-4 p-2 rounded-full hover:bg-accent transition-colors"
-                        onClick={() =>
-                          expandedIndex === index
-                            ? setExpandedIndex(null)
-                            : setExpandedIndex(index)
-                        }
+                        onClick={() => {
+                          const opening = expandedIndex !== index;
+                          setExpandedIndex(opening ? index : null);
+                          if (opening && announcement.id && client) {
+                            void recordPublicContentView(client, "article", announcement.id).then((incremented) => {
+                              if (incremented) {
+                                setPublishedAnnouncements((current) => current.map((item) =>
+                                  item.id === announcement.id
+                                    ? { ...item, view_count: (item.view_count ?? 0) + 1 }
+                                    : item
+                                ));
+                              }
+                            });
+                          }
+                        }}
                         aria-label={expandedIndex === index ? t("hideAnnouncement") : t("showAnnouncement")}
                       >
                         <ChevronRight

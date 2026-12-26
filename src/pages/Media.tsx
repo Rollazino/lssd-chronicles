@@ -28,6 +28,7 @@ import {
   isSupabaseConfigured,
   PRESS_RELEASE_IMAGE_BUCKET,
 } from "@/lib/supabase";
+import { recordPublicContentView } from "@/lib/public-content";
 // Utility funkce pro ikony a barvy typů assetů
 function getIcon(type: string) {
   switch (type) {
@@ -89,6 +90,8 @@ type ArticleSection = {
 };
 
 type PressRelease = {
+  id?: string;
+  view_count?: number;
   date: string;
   title: string;
   excerpt: string;
@@ -110,6 +113,7 @@ type GalleryImage = {
 
 const Media = () => {
   const { t } = useLocalization();
+  const client = getSupabaseClient();
 
   const staticPressReleases: PressRelease[] = [
     {
@@ -667,13 +671,12 @@ Los Santos Sheriff's Department
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    const client = getSupabaseClient();
     if (!client) return;
 
     let active = true;
     client
       .from("media_press_releases")
-      .select("date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, image_paths")
+      .select("id, date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, image_paths, view_count")
       .eq("status", "published")
       .order("date", { ascending: false })
       .then(({ data, error }) => {
@@ -699,7 +702,7 @@ Los Santos Sheriff's Department
     return () => {
       active = false;
     };
-  }, []);
+  }, [client]);
 
   const getReleaseGallery = (release: PressRelease): GalleryImage[] =>
     release.sections?.length
@@ -768,7 +771,7 @@ Los Santos Sheriff's Department
                 const ImportantIcon = importantIcons[release.important_icon ?? "alert-triangle"] ?? AlertTriangle;
                 return (
                 <Card
-                  key={index}
+                  key={release.id ?? `${release.date}-${release.title}`}
                         className={`transition-shadow hover:shadow-lg ${
                           isHighlighted
                       ? `border-t-4 ${importantColor.card}`
@@ -897,17 +900,32 @@ Los Santos Sheriff's Department
                             <div className="mt-6 text-right text-sm italic text-primary">
                               {release.author && <>Autor: {normalizeAuthorRank(release.author)}</>}
                             </div>
+                            {release.view_count !== undefined && (
+                              <p className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
+                                <Eye className="h-3.5 w-3.5" /> Zobrazení: {release.view_count}
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>
                       <div className="mt-4 md:mt-0 md:ml-6">
                         <Button
                           variant="outline"
-                          onClick={() =>
-                            expandedIndex === index
-                              ? setExpandedIndex(null)
-                              : setExpandedIndex(index)
-                          }
+                          onClick={() => {
+                            const opening = expandedIndex !== index;
+                            setExpandedIndex(opening ? index : null);
+                            if (opening && release.id && client) {
+                              void recordPublicContentView(client, "article", release.id).then((incremented) => {
+                                if (incremented) {
+                                  setOnlinePressReleases((current) => current.map((item) =>
+                                    item.id === release.id
+                                      ? { ...item, view_count: (item.view_count ?? 0) + 1 }
+                                      : item
+                                  ));
+                                }
+                              });
+                            }
+                          }}
                         >
                           <Eye className="mr-2 h-4 w-4" />
                           {expandedIndex === index ? "Skrýt článek" : "Zobrazit více"}
