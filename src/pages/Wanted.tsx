@@ -6,8 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import {
   formatRewardDisplay,
+  getWantedAlertLabel,
   normalizePhotoPositions,
   recordPublicContentView,
+  WANTED_ALERT_BADGE_CLASSES,
   type WantedCase,
 } from "@/lib/public-content";
 
@@ -29,7 +31,7 @@ const Wanted = () => {
     let active = true;
     client
       .from("public_wanted_cases")
-      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, published_at, created_at")
+      .select("id, case_type, alert_level, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, published_at, created_at")
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .then(({ data, error: queryError }) => {
@@ -170,6 +172,9 @@ const Wanted = () => {
                   )}
                 </div>
                 <CardContent className="space-y-5 p-5">
+                  <Badge variant="outline" className={WANTED_ALERT_BADGE_CLASSES[item.alert_level]}>
+                    {getWantedAlertLabel(item.case_type, item.alert_level)}
+                  </Badge>
                   <div className="grid grid-cols-2 gap-x-5 gap-y-4 text-sm">
                     {item.age !== null && <Detail label="Věk" value={String(item.age)} />}
                     {item.build && <Detail label="Postava" value={item.build} />}

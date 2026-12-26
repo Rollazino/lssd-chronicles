@@ -2,11 +2,46 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type WantedCaseType = "wanted" | "missing";
 export type WantedCaseStatus = "draft" | "pending" | "published" | "rejected" | "resolved";
+export type WantedCaseAlertLevel = "standard" | "elevated" | "high" | "critical";
 export type PhotoPosition = { x: number; y: number };
+
+export const WANTED_ALERT_OPTIONS: Record<
+  WantedCaseType,
+  { value: WantedCaseAlertLevel; label: string }[]
+> = {
+  wanted: [
+    { value: "standard", label: "Běžné pátrání" },
+    { value: "elevated", label: "Nebezpečný" },
+    { value: "high", label: "Vysoce nebezpečný" },
+    { value: "critical", label: "Velmi nebezpečný" },
+  ],
+  missing: [
+    { value: "standard", label: "Běžné pátrání" },
+    { value: "elevated", label: "Zvýšené obavy" },
+    { value: "high", label: "Vážné ohrožení" },
+    { value: "critical", label: "Bezprostřední ohrožení života" },
+  ],
+};
+
+export const WANTED_ALERT_BADGE_CLASSES: Record<WantedCaseAlertLevel, string> = {
+  standard: "border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-200",
+  elevated: "border-amber-500/50 bg-amber-400/20 text-amber-900 dark:text-amber-200",
+  high: "border-orange-600/50 bg-orange-600/15 text-orange-800 dark:text-orange-200",
+  critical: "border-red-700/60 bg-red-700 text-white",
+};
+
+export function getWantedAlertLabel(
+  caseType: WantedCaseType,
+  level: WantedCaseAlertLevel,
+): string {
+  return WANTED_ALERT_OPTIONS[caseType].find((option) => option.value === level)?.label
+    ?? WANTED_ALERT_OPTIONS[caseType][0].label;
+}
 
 export type WantedCase = {
   id: string;
   case_type: WantedCaseType;
+  alert_level: WantedCaseAlertLevel;
   case_number: string;
   person_name: string;
   age: number | null;

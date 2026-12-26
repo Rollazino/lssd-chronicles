@@ -10,9 +10,13 @@ import { Eye, X } from "lucide-react";
 import {
   formatRewardDisplay,
   formatRewardInput,
+  getWantedAlertLabel,
   normalizePhotoPositions,
+  WANTED_ALERT_BADGE_CLASSES,
+  WANTED_ALERT_OPTIONS,
   type PhotoPosition,
   type WantedCase,
+  type WantedCaseAlertLevel,
   type WantedCaseStatus,
   type WantedCaseType,
 } from "@/lib/public-content";
@@ -20,6 +24,7 @@ import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 
 type CaseForm = {
   case_type: WantedCaseType;
+  alert_level: WantedCaseAlertLevel;
   case_number: string;
   person_name: string;
   age: string;
@@ -42,6 +47,7 @@ type CaseForm = {
 
 const emptyForm = (): CaseForm => ({
   case_type: "wanted",
+  alert_level: "standard",
   case_number: "",
   person_name: "",
   age: "",
@@ -103,7 +109,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("wanted_cases")
-      .select("id, case_type, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, created_by, created_at")
+      .select("id, case_type, alert_level, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, created_by, created_at")
       .order("created_at", { ascending: false });
     if (queryError) setError(`Případy se nepodařilo načíst: ${queryError.message}`);
     else setCases((data ?? []) as WantedCase[]);
@@ -177,6 +183,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
     const values = {
       case_type: form.case_type,
+      alert_level: form.alert_level,
       case_number: form.case_number.trim(),
       person_name: form.person_name.trim(),
       age: form.age ? Number(form.age) : null,
@@ -266,6 +273,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setSelectedImages([]);
     setForm({
       case_type: item.case_type,
+      alert_level: item.alert_level,
       case_number: item.case_number,
       person_name: item.person_name,
       age: item.age === null ? "" : String(item.age),
@@ -317,6 +325,13 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                 <select id="wanted-case-type" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.case_type} onChange={(event) => changeCaseType(event.target.value as WantedCaseType)}>
                   <option value="wanted">Hledaná osoba</option>
                   <option value="missing">Pohřešovaná osoba</option>
+                </select>
+              </Field>
+              <Field label="Úroveň upozornění" id="wanted-alert-level">
+                <select id="wanted-alert-level" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.alert_level} onChange={(event) => setForm({ ...form, alert_level: event.target.value as WantedCaseAlertLevel })}>
+                  {WANTED_ALERT_OPTIONS[form.case_type].map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
                 </select>
               </Field>
               <Field label="Číslo případu" id="wanted-case-number">
@@ -452,6 +467,9 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                 <Badge className={form.case_type === "missing" ? "bg-amber-500 text-slate-950" : "bg-sky-700 text-white"}>
                   {form.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}
                 </Badge>
+                <Badge variant="outline" className={WANTED_ALERT_BADGE_CLASSES[form.alert_level]}>
+                  {getWantedAlertLabel(form.case_type, form.alert_level)}
+                </Badge>
                 <h2 className="mt-3 text-3xl font-bold">{form.person_name || "Jméno osoby"}</h2>
                 <p className="mt-1 text-sm font-semibold tracking-widest text-slate-400">{form.case_number || "Číslo případu"}</p>
               </div>
@@ -493,6 +511,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               <div>
                 <div className="mb-2 flex flex-wrap gap-2">
                   <Badge variant={item.case_type === "missing" ? "secondary" : "destructive"}>{item.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}</Badge>
+                  <Badge variant="outline" className={WANTED_ALERT_BADGE_CLASSES[item.alert_level]}>{getWantedAlertLabel(item.case_type, item.alert_level)}</Badge>
                   <Badge variant={item.status === "rejected" ? "destructive" : "outline"}>{statusLabels[item.status]}</Badge>
                 </div>
                 <p className="font-semibold">{item.case_number} · {item.person_name}</p>
