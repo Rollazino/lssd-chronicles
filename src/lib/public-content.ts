@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type WantedCaseType = "wanted" | "missing";
-export type WantedCaseStatus = "draft" | "pending" | "published" | "resolved";
+export type WantedCaseStatus = "draft" | "pending" | "published" | "rejected" | "resolved";
 
 export type WantedCase = {
   id: string;

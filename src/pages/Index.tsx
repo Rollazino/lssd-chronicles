@@ -420,6 +420,11 @@ const Index = () => {
                         <p className="text-muted-foreground">
                           {announcement.description}
                         </p>
+                        {announcement.viewCount !== undefined && (
+                          <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                            <Eye className="h-3.5 w-3.5" /> Zobrazení: {announcement.viewCount}
+                          </p>
+                        )}
                         {expandedIndex === index && (
                           <div className="mt-4 text-muted-foreground">
                             {announcement.content}
@@ -450,11 +455,6 @@ const Index = () => {
                             <div className="mt-6 text-right text-sm italic text-primary">
                               {announcement.author && <>{t("author")}: {announcement.author}</>}
                             </div>
-                            {announcement.viewCount !== undefined && (
-                              <p className="mt-2 flex items-center justify-end gap-1 text-xs not-italic text-muted-foreground">
-                                <Eye className="h-3.5 w-3.5" /> Zobrazení: {announcement.viewCount}
-                              </p>
-                            )}
                           </div>
                         )}
                       </div>

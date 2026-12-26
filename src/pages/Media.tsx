@@ -808,6 +808,11 @@ Los Santos Sheriff's Department
                         <p className="text-muted-foreground">
                           {release.excerpt}
                         </p>
+                        {release.view_count !== undefined && (
+                          <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                            <Eye className="h-3.5 w-3.5" /> Zobrazení: {release.view_count}
+                          </p>
+                        )}
                         {expandedIndex === index && (
                           <div className="mt-4 space-y-4 text-muted-foreground leading-relaxed">
                             {release.sections?.length
@@ -900,11 +905,6 @@ Los Santos Sheriff's Department
                             <div className="mt-6 text-right text-sm italic text-primary">
                               {release.author && <>Autor: {normalizeAuthorRank(release.author)}</>}
                             </div>
-                            {release.view_count !== undefined && (
-                              <p className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
-                                <Eye className="h-3.5 w-3.5" /> Zobrazení: {release.view_count}
-                              </p>
-                            )}
                           </div>
                         )}
                       </div>

@@ -62,6 +62,7 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showPreview, setShowPreview] = useState(false);
   const imagePreviews = useMemo(() => selectedImages.map((file) => URL.createObjectURL(file)), [selectedImages]);
   useEffect(() => () => imagePreviews.forEach((url) => URL.revokeObjectURL(url)), [imagePreviews]);
 
@@ -86,6 +87,7 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
     setEditing(null);
     setRetainedImagePaths([]);
     setSelectedImages([]);
+    setShowPreview(false);
   };
 
   const selectImages = (event: ChangeEvent<HTMLInputElement>) => {
@@ -273,11 +275,44 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
             <div className="flex flex-wrap gap-3">
               <Button type="submit" disabled={saving}>{saving ? "Ukládám…" : isAdmin ? "Uložit a zveřejnit" : "Odeslat ke schválení"}</Button>
               {isAdmin && <Button type="submit" value="draft" variant="outline" disabled={saving}>Uložit koncept</Button>}
+              <Button type="button" variant="outline" onClick={() => setShowPreview((current) => !current)}>
+                <Eye className="mr-2 h-4 w-4" /> {showPreview ? "Skrýt náhled" : "Náhled"}
+              </Button>
               {editing && <Button type="button" variant="ghost" onClick={clearForm}>Zrušit úpravy</Button>}
             </div>
           </form>
         </CardContent>
       </Card>
+
+      {showPreview && (
+        <Card className="overflow-hidden border-slate-300/70 shadow-lg">
+          <div className={`h-1.5 ${form.priority === "high" ? "bg-rose-600" : form.priority === "medium" ? "bg-sky-600" : "bg-slate-400"}`} />
+          <CardHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={form.priority === "high" ? "destructive" : form.priority === "medium" ? "default" : "secondary"}>
+                {form.priority === "high" ? "Priorita" : form.priority === "medium" ? "Důležité" : "Aktualizace"}
+              </Badge>
+              <span className="text-sm text-muted-foreground">{form.date && new Date(`${form.date}T00:00:00`).toLocaleDateString("cs-CZ")}</span>
+            </div>
+            <CardTitle className="text-2xl">{form.title || "Nadpis oznámení"}</CardTitle>
+            <CardDescription className="text-base">{form.excerpt || "Krátký popis oznámení se zobrazí zde."}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {form.content ? <p className="whitespace-pre-line leading-relaxed">{form.content}</p> : <p className="text-muted-foreground">Celý text oznámení se zobrazí zde.</p>}
+            {(retainedImagePaths.length > 0 || imagePreviews.length > 0) && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {retainedImagePaths.map((path) => (
+                  <img key={path} src={publicImageUrl(path)} alt="Náhled fotografie oznámení" className="max-h-80 w-full rounded-lg border object-cover" />
+                ))}
+                {imagePreviews.map((src, index) => (
+                  <img key={`${selectedImages[index]?.name}-${index}`} src={src} alt="Náhled nové fotografie oznámení" className="max-h-80 w-full rounded-lg border object-cover" />
+                ))}
+              </div>
+            )}
+            {form.author && <p className="text-right text-sm italic text-primary">Autor: {form.author}</p>}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

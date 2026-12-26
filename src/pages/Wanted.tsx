@@ -112,9 +112,9 @@ const Wanted = () => {
               [item.id]: (photoIndex + direction + photos.length) % photos.length,
             }));
             return (
-              <Card key={item.id} className="overflow-hidden border-rose-900/40 bg-gradient-to-b from-[#241314] to-background shadow-lg">
+              <Card key={item.id} className="overflow-hidden border-slate-300/70 bg-card shadow-lg">
                 <div className="relative">
-                  <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#160d0e]">
+                  <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-950">
                     {currentPhoto ? (
                       <img
                         src={photoUrl}
@@ -126,7 +126,7 @@ const Wanted = () => {
                       <UserRound className="h-24 w-24 text-muted-foreground/40" aria-hidden="true" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/20" />
-                    <Badge className={`absolute left-4 top-4 uppercase tracking-wider ${isMissing ? "bg-amber-700 text-white" : "bg-red-700 text-white"}`}>
+                    <Badge className={`absolute left-4 top-4 uppercase tracking-wider ${isMissing ? "bg-amber-500 text-slate-950" : "bg-sky-700 text-white"}`}>
                       {isMissing ? "Pohřešovaná osoba" : "Hledaná osoba"}
                     </Badge>
                     {item.reward && (
@@ -137,7 +137,7 @@ const Wanted = () => {
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                       <h2 className="text-2xl font-black uppercase leading-tight drop-shadow">{item.person_name}</h2>
-                      {item.aliases && <p className="mt-1 text-sm font-semibold text-rose-200">„{item.aliases}“</p>}
+                      {item.aliases && <p className="mt-1 text-sm font-semibold text-sky-200">„{item.aliases}“</p>}
                       <p className="mt-2 text-xs font-bold tracking-widest text-slate-300">{item.case_number}</p>
                     </div>
                     {photos.length > 1 && (
@@ -154,7 +154,7 @@ const Wanted = () => {
                           ? photo
                           : client?.storage.from("media-press-release-images").getPublicUrl(photo).data.publicUrl;
                         return (
-                          <button key={`${photo}-${index}`} type="button" className={`shrink-0 overflow-hidden rounded border-2 ${index === photoIndex ? "border-rose-500" : "border-transparent"}`} aria-label={`Zobrazit fotografii ${index + 1}`} onClick={() => setPhotoIndexes((current) => ({ ...current, [item.id]: index }))}>
+                          <button key={`${photo}-${index}`} type="button" className={`shrink-0 overflow-hidden rounded border-2 ${index === photoIndex ? "border-sky-500" : "border-transparent"}`} aria-label={`Zobrazit fotografii ${index + 1}`} onClick={() => setPhotoIndexes((current) => ({ ...current, [item.id]: index }))}>
                             <img src={src} alt="" className="h-14 w-16 object-cover" />
                           </button>
                         );
@@ -188,9 +188,9 @@ const Wanted = () => {
                   )}
                   {item.charges.length > 0 && (
                     <div>
-                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-rose-500">Obvinění / trestné činy</p>
+                      <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-sky-700 dark:text-sky-300">Obvinění / trestné činy</p>
                       <div className="flex flex-wrap gap-2">
-                        {item.charges.map((charge) => <Badge key={charge} variant="outline" className="border-rose-800/50 bg-rose-950/30 text-rose-200">{charge}</Badge>)}
+                        {item.charges.map((charge) => <Badge key={charge} variant="outline" className="border-sky-700/40 bg-sky-950/10">{charge}</Badge>)}
                       </div>
                     </div>
                   )}
@@ -201,7 +201,7 @@ const Wanted = () => {
                     </div>
                     <p className="flex items-center gap-1 text-xs text-muted-foreground"><Eye className="h-3.5 w-3.5" /> {item.view_count} zobrazení</p>
                   </div>
-                  <div className="rounded-md border border-rose-900/30 bg-rose-950/10 p-3 text-sm">
+                  <div className="rounded-md border border-sky-800/20 bg-sky-950/5 p-3 text-sm">
                     <strong>Informace / tip:</strong> {item.contact_information}
                   </div>
                   {!isExpanded && item.physical_description && (
@@ -221,8 +221,8 @@ const Wanted = () => {
         </div>
       )}
 
-      <aside className="mx-auto mt-10 flex max-w-5xl gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+      <aside className="mx-auto mt-10 flex max-w-5xl gap-3 rounded-lg border border-sky-700/25 bg-sky-900/5 p-4 text-sm">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-sky-700 dark:text-sky-300" />
         <p>
           <strong>Bezpečnost:</strong> Nepokoušejte se hledanou osobu sami zadržet ani konfrontovat.
           Informace předejte uvedenému kontaktu nebo příslušným složkám. Při bezprostředním ohrožení

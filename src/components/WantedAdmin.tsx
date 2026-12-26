@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { X } from "lucide-react";
+import { Eye, X } from "lucide-react";
 import { type WantedCase, type WantedCaseStatus, type WantedCaseType } from "@/lib/public-content";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 
@@ -55,6 +55,7 @@ const emptyForm = (): CaseForm => ({
 const statusLabels: Record<WantedCaseStatus, string> = {
   draft: "Koncept",
   pending: "Čeká na schválení",
+  rejected: "Vráceno k úpravě",
   published: "Zveřejněno",
   resolved: "Uzavřeno",
 };
@@ -80,6 +81,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingStatus, setEditingStatus] = useState<WantedCaseStatus | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -105,6 +107,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setSelectedImages([]);
     setEditingId(null);
     setEditingStatus(null);
+    setShowPreview(false);
   };
 
   const selectImages = (event: ChangeEvent<HTMLInputElement>) => {
@@ -120,6 +123,10 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
   const photoUrl = (path: string) => path.startsWith("http")
     ? path
     : client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  const previewPhotos = [
+    ...form.photo_paths.map(photoUrl),
+    ...imagePreviews,
+  ];
 
   const saveCase = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -258,6 +265,16 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const changeCaseType = (caseType: WantedCaseType) => {
+    setForm((current) => ({
+      ...current,
+      case_type: caseType,
+      ...(caseType === "missing"
+        ? { aliases: "", reward: "", charges: "" }
+        : { last_seen_location: "", last_seen_date: "" }),
+    }));
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -271,7 +288,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
           <form className="space-y-5" onSubmit={(event) => void saveCase(event)}>
             <div className="grid gap-5 md:grid-cols-2">
               <Field label="Typ případu" id="wanted-case-type">
-                <select id="wanted-case-type" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.case_type} onChange={(event) => setForm({ ...form, case_type: event.target.value as WantedCaseType })}>
+                <select id="wanted-case-type" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.case_type} onChange={(event) => changeCaseType(event.target.value as WantedCaseType)}>
                   <option value="wanted">Hledaná osoba</option>
                   <option value="missing">Pohřešovaná osoba</option>
                 </select>
@@ -291,18 +308,25 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               <Field label="Platnost do" id="wanted-expires">
                 <Input id="wanted-expires" type="date" value={form.expires_on} onChange={(event) => setForm({ ...form, expires_on: event.target.value })} />
               </Field>
-              <Field label="Místo posledního spatření" id="wanted-location">
-                <Input id="wanted-location" maxLength={300} value={form.last_seen_location} onChange={(event) => setForm({ ...form, last_seen_location: event.target.value })} />
-              </Field>
-              <Field label="Datum posledního spatření" id="wanted-date">
-                <Input id="wanted-date" type="date" value={form.last_seen_date} onChange={(event) => setForm({ ...form, last_seen_date: event.target.value })} />
-              </Field>
-              <Field label="Přezdívky" id="wanted-aliases">
-                <Input id="wanted-aliases" maxLength={300} value={form.aliases} onChange={(event) => setForm({ ...form, aliases: event.target.value })} />
-              </Field>
-              <Field label="Odměna" id="wanted-reward">
-                <Input id="wanted-reward" maxLength={100} value={form.reward} onChange={(event) => setForm({ ...form, reward: event.target.value })} placeholder="Např. 250 000 $" />
-              </Field>
+              {form.case_type === "missing" ? (
+                <>
+                  <Field label="Místo posledního spatření" id="wanted-location">
+                    <Input id="wanted-location" maxLength={300} value={form.last_seen_location} onChange={(event) => setForm({ ...form, last_seen_location: event.target.value })} />
+                  </Field>
+                  <Field label="Datum posledního spatření" id="wanted-date">
+                    <Input id="wanted-date" type="date" value={form.last_seen_date} onChange={(event) => setForm({ ...form, last_seen_date: event.target.value })} />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label="Přezdívky" id="wanted-aliases">
+                    <Input id="wanted-aliases" maxLength={300} value={form.aliases} onChange={(event) => setForm({ ...form, aliases: event.target.value })} />
+                  </Field>
+                  <Field label="Odměna" id="wanted-reward">
+                    <Input id="wanted-reward" maxLength={100} value={form.reward} onChange={(event) => setForm({ ...form, reward: event.target.value })} placeholder="Např. 250 000 $" />
+                  </Field>
+                </>
+              )}
               <Field label="Postava / stavba" id="wanted-build">
                 <Input id="wanted-build" maxLength={200} value={form.build} onChange={(event) => setForm({ ...form, build: event.target.value })} />
               </Field>
@@ -338,9 +362,11 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
             <Field label="Popis osoby" id="wanted-description">
               <Textarea id="wanted-description" maxLength={3000} rows={4} value={form.physical_description} onChange={(event) => setForm({ ...form, physical_description: event.target.value })} />
             </Field>
-            <Field label="Obvinění / trestné činy (každý na samostatný řádek)" id="wanted-charges">
-              <Textarea id="wanted-charges" maxLength={3000} rows={3} value={form.charges} onChange={(event) => setForm({ ...form, charges: event.target.value })} />
-            </Field>
+            {form.case_type === "wanted" && (
+              <Field label="Obvinění / trestné činy (každý na samostatný řádek)" id="wanted-charges">
+                <Textarea id="wanted-charges" maxLength={3000} rows={3} value={form.charges} onChange={(event) => setForm({ ...form, charges: event.target.value })} />
+              </Field>
+            )}
             <Field label="Kontakt / instrukce pro veřejnost" id="wanted-contact">
               <Textarea id="wanted-contact" required maxLength={500} rows={2} value={form.contact_information} onChange={(event) => setForm({ ...form, contact_information: event.target.value })} placeholder="Oficiální kontakt nebo pokyn, kam předat informace." />
             </Field>
@@ -352,11 +378,59 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                 {saving ? "Ukládám…" : isAdmin ? editingStatus === "resolved" ? "Uložit změny (uzavřeno)" : "Uložit a zveřejnit" : "Odeslat ke schválení"}
               </Button>
               {isAdmin && <Button type="submit" value="draft" variant="outline" disabled={saving}>Uložit koncept</Button>}
+              <Button type="button" variant="outline" onClick={() => setShowPreview((current) => !current)}>
+                <Eye className="mr-2 h-4 w-4" /> {showPreview ? "Skrýt náhled" : "Náhled"}
+              </Button>
               {editingId && <Button type="button" variant="ghost" onClick={resetForm}>Zrušit úpravy</Button>}
             </div>
           </form>
         </CardContent>
       </Card>
+
+      {showPreview && (
+        <Card className="overflow-hidden border-slate-300/70 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-slate-50 shadow-xl">
+          <CardHeader className="border-b border-white/10">
+            <CardDescription className="font-semibold uppercase tracking-[0.18em] text-amber-300">Náhled veřejné výzvy</CardDescription>
+            <CardTitle>{form.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-6 p-6 md:grid-cols-[minmax(0,1fr)_1.2fr]">
+            {previewPhotos[0] ? (
+              <img src={previewPhotos[0]} alt="Náhled fotografie osoby" className="aspect-[4/3] w-full rounded-lg border border-white/15 object-cover" />
+            ) : (
+              <div className="flex aspect-[4/3] items-center justify-center rounded-lg border border-dashed border-white/20 bg-white/5 text-sm text-slate-400">Bez fotografie</div>
+            )}
+            <div className="space-y-4">
+              <div>
+                <Badge className={form.case_type === "missing" ? "bg-amber-500 text-slate-950" : "bg-sky-700 text-white"}>
+                  {form.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}
+                </Badge>
+                <h2 className="mt-3 text-3xl font-bold">{form.person_name || "Jméno osoby"}</h2>
+                <p className="mt-1 text-sm font-semibold tracking-widest text-slate-400">{form.case_number || "Číslo případu"}</p>
+              </div>
+              <p className="leading-relaxed text-slate-200">{form.summary || "Stručné informace o případu se zobrazí zde."}</p>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {form.age && <PreviewDetail label="Věk" value={form.age} />}
+                {form.build && <PreviewDetail label="Postava" value={form.build} />}
+                {form.origin && <PreviewDetail label="Původ" value={form.origin} />}
+                {form.height_weight && <PreviewDetail label="Výška / váha" value={form.height_weight} />}
+                {form.hair_eyes && <PreviewDetail label="Vlasy / oči" value={form.hair_eyes} />}
+                {form.case_type === "missing" && form.last_seen_location && <PreviewDetail label="Naposledy spatřen/a" value={form.last_seen_location} />}
+                {form.case_type === "missing" && form.last_seen_date && <PreviewDetail label="Datum spatření" value={form.last_seen_date} />}
+                {form.case_type === "wanted" && form.aliases && <PreviewDetail label="Přezdívky" value={form.aliases} />}
+                {form.case_type === "wanted" && form.reward && <PreviewDetail label="Odměna" value={form.reward} />}
+              </div>
+              {form.case_type === "wanted" && form.charges.trim() && (
+                <div className="border-t border-white/10 pt-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Obvinění / trestné činy</p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-slate-200">{form.charges}</p>
+                </div>
+              )}
+              {form.physical_description && <p className="border-t border-white/10 pt-3 text-sm text-slate-200">{form.physical_description}</p>}
+              {form.contact_information && <p className="rounded-md bg-white/10 p-3 text-sm"><strong>Informace / tip:</strong> {form.contact_information}</p>}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -371,17 +445,20 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
               <div>
                 <div className="mb-2 flex flex-wrap gap-2">
                   <Badge variant={item.case_type === "missing" ? "secondary" : "destructive"}>{item.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}</Badge>
-                  <Badge variant="outline">{statusLabels[item.status]}</Badge>
+                  <Badge variant={item.status === "rejected" ? "destructive" : "outline"}>{statusLabels[item.status]}</Badge>
                 </div>
                 <p className="font-semibold">{item.case_number} · {item.person_name}</p>
                 <p className="text-sm text-muted-foreground">Zobrazení: {item.view_count}{item.expires_on ? ` · Platnost do ${item.expires_on}` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {(isAdmin || item.status === "draft" || item.status === "pending") && (
+                {(isAdmin || item.status === "draft" || item.status === "pending" || item.status === "rejected") && (
                   <Button type="button" size="sm" variant="outline" onClick={() => editCase(item)}>Upravit</Button>
                 )}
                 {isAdmin && item.status !== "published" && item.status !== "resolved" && (
-                  <Button type="button" size="sm" onClick={() => void changeStatus(item, "published")}>Schválit a zveřejnit</Button>
+                  <>
+                    <Button type="button" size="sm" onClick={() => void changeStatus(item, "published")}>Schválit a zveřejnit</Button>
+                    {item.status === "pending" && <Button type="button" size="sm" variant="outline" onClick={() => void changeStatus(item, "rejected")}>Vrátit k úpravě</Button>}
+                  </>
                 )}
                 {isAdmin && item.status === "published" && (
                   <Button type="button" size="sm" variant="outline" onClick={() => void changeStatus(item, "resolved")}>Uzavřít případ</Button>
@@ -405,6 +482,10 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
 function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return <div className="space-y-2"><Label htmlFor={id}>{label}</Label>{children}</div>;
+}
+
+function PreviewDetail({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-md bg-white/5 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 font-semibold">{value}</p></div>;
 }
 
 export default WantedAdmin;
