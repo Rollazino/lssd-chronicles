@@ -3,44 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Medal, Calendar } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
 import type { Language } from "@/lib/languages";
-
-// Deceased colleagues with date of death and memorial quote
-const deceasedStaff = [
-  {
-    name: "Thomas Carter",
-    title: "Deputy II",
-    experience: "4 roky",
-    image: "/images/Thomas_Carter.png",      
-    description: "Celý svůj život přežíval v touze po pomstě své matky a snaze pomáhat druhým.",
-    achievements: ["Ocenění za statečnost.", "Ocenění za záchranu života."],
-    status: "dead",
-    dateOfDeath: "2026-07-30",
-    memorialQuote: "I když sis někdy nevěděl rady, tak jsi nikdy nenechal někoho v problémech. Odpočívej v pokoji.",
-  },
-  {
-    name: "Raffael Jeter",
-    title: "Commander",
-    experience: "20 let, 15 let v detektivních týmech",
-    image: "/images/Jeter.png",      
-    description: "Aktuálně společně s celým vedením vede sbor LSSD k lepším zítřkům a svými schopnostmi přispívá k disciplíně sboru.",
-    achievements: ["Ocenění za policejní služby", "Odhalení a vyšetření nelegálních buněk"],
-    status: "dead",
-    dateOfDeath: "2025-09-30",
-    memorialQuote: "I když si byl přísný, vždy jsi nám pomáhal stát se lepšími důstojníky. Odpočívej v pokoji.",
-  },
-  {
-    name: "Jake Sinns",
-    title: "Lieutenant",
-    experience: "10 let",
-    image: "/images/Jake Sinns.png",
-    description: "Celý svůj život zasvětil práci u šerifů a snažil se být nápomocný ostatním kolegům i občanům.",
-    achievements: ["Medaile za vynikající službu"],
-    status: "dead",
-    dateOfDeath: "2025-08-28",
-    memorialQuote: "I když si nám zničil tolik aut, nikdy nezapomeneme na tvou službu a oddanost.",
-  },
-  // Add more deceased colleagues here as needed
-];
+import { useEffect, useState } from "react";
+import { defaultEndOfWatchStaff } from "@/lib/default-site-content";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { isEndOfWatchContent, type EndOfWatchContent } from "@/lib/site-content";
 
 const formatDate = (dateStr: string, language: Language) => {
   const date = new Date(dateStr);
@@ -53,6 +19,41 @@ const formatDate = (dateStr: string, language: Language) => {
 
 const EndOfWatch = () => {
   const { language, t } = useLocalization();
+  const [content, setContent] = useState<EndOfWatchContent>({ officers: defaultEndOfWatchStaff });
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    let active = true;
+    client
+      .from("site_content")
+      .select("content")
+      .eq("section", "endofwatch")
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setLoadError(`Aktualizovaný obsah End of Watch se nepodařilo načíst: ${error.message}`);
+          return;
+        }
+        if (data) {
+          if (isEndOfWatchContent(data.content)) {
+            setContent(data.content);
+          } else {
+            setLoadError("Uložený obsah End of Watch má neplatný formát.");
+          }
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const deceasedStaff = content.officers;
 
   return (
     <div className="bg-background">
@@ -72,6 +73,11 @@ const EndOfWatch = () => {
           </p>
         </div>
       </section>
+      {loadError && (
+        <p className="container mx-auto px-4 pt-6 text-sm text-destructive" role="alert">
+          {loadError}
+        </p>
+      )}
       <section className="py-16 bg-background">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

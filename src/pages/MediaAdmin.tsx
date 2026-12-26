@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import SiteContentAdmin from "@/components/SiteContentAdmin";
+import WebPermissionAdmin from "@/components/WebPermissionAdmin";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +29,14 @@ import {
 
 type MediaAdminProps = {
   activation?: boolean;
+};
+
+type AdminSection = "media" | "command" | "endofwatch" | "permissions";
+
+type WebPermissions = {
+  can_manage_media: boolean;
+  can_manage_command: boolean;
+  can_manage_end_of_watch: boolean;
 };
 
 type ReleaseForm = {
@@ -124,6 +134,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<"admin" | "contributor" | null>(null);
+  const [permissions, setPermissions] = useState<WebPermissions>({
+    can_manage_media: false,
+    can_manage_command: false,
+    can_manage_end_of_watch: false,
+  });
+  const [activeSection, setActiveSection] = useState<AdminSection>("media");
   const [releases, setReleases] = useState<MediaPressRelease[]>([]);
   const [form, setForm] = useState<ReleaseForm>(emptyForm());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -196,7 +212,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     let active = true;
     client
       .from("media_profiles")
-      .select("role")
+      .select("role, can_manage_media, can_manage_command, can_manage_end_of_watch")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data, error: profileError }) => {
@@ -212,6 +228,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           return;
         }
         setRole(data.role);
+        setPermissions({
+          can_manage_media: data.can_manage_media,
+          can_manage_command: data.can_manage_command,
+          can_manage_end_of_watch: data.can_manage_end_of_watch,
+        });
       });
 
     return () => {
@@ -219,9 +240,26 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     };
   }, [client, session]);
 
+  const canManageMedia = role === "admin" || permissions.can_manage_media;
+  const canManageCommand = role === "admin" || permissions.can_manage_command;
+  const canManageEndOfWatch = role === "admin" || permissions.can_manage_end_of_watch;
+
   useEffect(() => {
-    if (role) void loadReleases();
-  }, [role, loadReleases]);
+    if (role && canManageMedia) void loadReleases();
+  }, [role, canManageMedia, loadReleases]);
+
+  useEffect(() => {
+    if (!role) return;
+    if (activeSection === "media" && !canManageMedia) {
+      setActiveSection(canManageCommand ? "command" : canManageEndOfWatch ? "endofwatch" : "media");
+    } else if (activeSection === "command" && !canManageCommand) {
+      setActiveSection(canManageMedia ? "media" : canManageEndOfWatch ? "endofwatch" : "media");
+    } else if (activeSection === "endofwatch" && !canManageEndOfWatch) {
+      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : "media");
+    } else if (activeSection === "permissions" && role !== "admin") {
+      setActiveSection(canManageMedia ? "media" : canManageCommand ? "command" : "endofwatch");
+    }
+  }, [activeSection, canManageCommand, canManageEndOfWatch, canManageMedia, role]);
 
   const handleSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -576,7 +614,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
         <Card className="mx-auto max-w-lg">
           <CardHeader>
             <CardTitle>Nastavit nové heslo</CardTitle>
-            <CardDescription>Po nastavení hesla se přihlaste do panelu Media.</CardDescription>
+            <CardDescription>Po nastavení hesla se přihlaste do správy webu.</CardDescription>
           </CardHeader>
           <CardContent>
             {session ? (
@@ -612,7 +650,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       <AdminShell>
         <Card className="mx-auto max-w-lg">
           <CardHeader>
-            <CardTitle>Přihlášení do Media</CardTitle>
+            <CardTitle>Přihlášení do správy webu</CardTitle>
             <CardDescription>Účty vytváří správce. Veřejná registrace není povolena.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -671,7 +709,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Badge variant="outline" className="mb-3">{role === "admin" ? "Správce" : "Přispěvatel"}</Badge>
-            <h1 className="text-3xl font-bold text-primary">Admin panel Media</h1>
+            <h1 className="text-3xl font-bold text-primary">Správa webu</h1>
             <p className="mt-2 text-sm text-muted-foreground">{session.user.email}</p>
           </div>
           <Button variant="outline" onClick={() => void handleSignOut()}>
@@ -679,6 +717,31 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           </Button>
         </div>
 
+        <nav className="flex flex-wrap gap-2" aria-label="Části správy webu">
+          {canManageMedia && (
+            <Button type="button" variant={activeSection === "media" ? "default" : "outline"} onClick={() => setActiveSection("media")}>
+              Média
+            </Button>
+          )}
+          {canManageCommand && (
+            <Button type="button" variant={activeSection === "command" ? "default" : "outline"} onClick={() => setActiveSection("command")}>
+              Command
+            </Button>
+          )}
+          {canManageEndOfWatch && (
+            <Button type="button" variant={activeSection === "endofwatch" ? "default" : "outline"} onClick={() => setActiveSection("endofwatch")}>
+              End of Watch
+            </Button>
+          )}
+          {role === "admin" && (
+            <Button type="button" variant={activeSection === "permissions" ? "default" : "outline"} onClick={() => setActiveSection("permissions")}>
+              Oprávnění účtů
+            </Button>
+          )}
+        </nav>
+
+        {activeSection === "media" && canManageMedia && (
+          <>
         <Card>
           <CardHeader>
             <CardTitle>
@@ -1276,6 +1339,41 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           </DialogContent>
         </Dialog>
         <Feedback error={error} notice={notice} />
+          </>
+        )}
+
+        {activeSection === "command" && canManageCommand && client && session && (
+          <SiteContentAdmin
+            client={client}
+            userId={session.user.id}
+            section="command"
+            canEdit={permissions.can_manage_command || role === "admin"}
+            isAdmin={role === "admin"}
+          />
+        )}
+
+        {activeSection === "endofwatch" && canManageEndOfWatch && client && session && (
+          <SiteContentAdmin
+            client={client}
+            userId={session.user.id}
+            section="endofwatch"
+            canEdit={permissions.can_manage_end_of_watch || role === "admin"}
+            isAdmin={role === "admin"}
+          />
+        )}
+
+        {activeSection === "permissions" && role === "admin" && client && (
+          <WebPermissionAdmin client={client} />
+        )}
+
+        {!canManageMedia && !canManageCommand && !canManageEndOfWatch && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Účet zatím nemá přiřazený přístup</CardTitle>
+              <CardDescription>Požádejte správce webu, aby vám povolil příslušnou část správy.</CardDescription>
+            </CardHeader>
+          </Card>
+        )}
       </div>
     </AdminShell>
   );

@@ -41,8 +41,6 @@ export type MediaPressRelease = {
   is_important: boolean;
   important_color?: string;
   important_icon?: string;
-  important_color?: string;
-  important_icon?: string;
   sections: MediaArticleSection[];
   status: "draft" | "pending" | "published" | "rejected";
   image_paths: string[];

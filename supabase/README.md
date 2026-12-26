@@ -8,7 +8,12 @@ Create a project at [supabase.com](https://supabase.com). In the project dashboa
 
 ## 2. Create the schema and secure policies
 
-In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/migrations/202612240001_media_press_releases.sql`, and run it. Then run `supabase/migrations/202612240003_media_article_templates.sql` to enable article formats, structured sections, and importance highlighting.
+In the Supabase dashboard, open **SQL Editor** and run these migrations in order:
+
+1. `supabase/migrations/202612240001_media_press_releases.sql`
+2. `supabase/migrations/202612240002_media_release_images.sql`
+3. `supabase/migrations/202612240003_media_article_templates.sql`
+4. `supabase/migrations/202612240004_media_article_customization.sql`
 
 In **Authentication → Providers → Email**, keep public sign-ups disabled. Create the first account from the dashboard, then promote it to administrator in SQL Editor:
 
@@ -18,7 +23,17 @@ set role = 'admin'
 where email = 'admin@example.com';
 ```
 
-Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite contributors from **Authentication → Users → Invite user**; invitation and password-reset links return to `/media-admin/activate` so they can set their own password.
+Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/media-admin/activate` so they can set their own password. Public sign-up must remain disabled.
+
+Then run `supabase/migrations/202612260001_web_content_permissions.sql`. It adds the shared web permissions and the protected Command / End of Watch approval workflow.
+
+## Web administration and permissions
+
+Sign in at `/media-admin`. It is one shared panel with separate Media, Command, and End of Watch sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.
+
+Command and End of Watch edits are submitted as proposals and do not change the public pages until an administrator approves them. Media articles keep their existing draft / approval workflow. Editors with access to Command or End of Watch can upload profile photos in the panel.
+
+Invite accounts through Supabase Auth first, then assign their web permissions in the panel. Permission checks are enforced by Supabase row-level security and storage policies, not only by the frontend.
 
 In **Authentication → URL Configuration**, set the production site URL and add these redirect URLs for both the production site and local development:
 
@@ -35,7 +50,7 @@ After configuration, build and upload the site as usual. The current press-relea
 
 ## Press-release images
 
-After running the original migration, also run `supabase/migrations/202612240002_media_release_images.sql` in the SQL Editor. It creates a public image bucket with authenticated upload/delete policies, allows any number of images per release, and enforces a 10 MB limit per image. The editor accepts JPG, PNG, WebP, and GIF files.
+The image migration creates a public image bucket with authenticated upload/delete policies, allows any number of images per release, and enforces a 10 MB limit per image. The editor accepts JPG, PNG, WebP, and GIF files.
 
 ## 4. Deploy to FORPSI with WebFTP
 
