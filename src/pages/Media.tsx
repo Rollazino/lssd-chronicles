@@ -15,7 +15,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Snowflake,
-  AlertTriangle
+  AlertTriangle,
+  Bell,
+  ShieldAlert,
+  Star,
+  Flame
 } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
 import {
@@ -48,6 +52,24 @@ function getTypeColor(type: string) {
     default:
       return "bg-gray-100 text-gray-600";
   }
+
+  const accentStyles: Record<string, { card: string; badge: string; border: string }> = {
+    slate: { card: "", badge: "", border: "border-slate-200 dark:border-slate-800" },
+    sky: { card: "bg-gradient-to-b from-sky-50/40 to-background dark:from-sky-950/20", badge: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200", border: "border-sky-200 dark:border-sky-900/40" },
+    emerald: { card: "bg-gradient-to-b from-emerald-50/40 to-background dark:from-emerald-950/20", badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200", border: "border-emerald-200 dark:border-emerald-900/40" },
+    amber: { card: "bg-gradient-to-b from-amber-50/40 to-background dark:from-amber-950/20", badge: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200", border: "border-amber-200 dark:border-amber-900/40" },
+    rose: { card: "bg-gradient-to-b from-rose-50/40 to-background dark:from-rose-950/20", badge: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200", border: "border-rose-200 dark:border-rose-900/40" },
+    violet: { card: "bg-gradient-to-b from-violet-50/40 to-background dark:from-violet-950/20", badge: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200", border: "border-violet-200 dark:border-violet-900/40" },
+  };
+
+  const importantIcons: Record<string, typeof AlertTriangle> = {
+    "alert-triangle": AlertTriangle,
+    snowflake: Snowflake,
+    bell: Bell,
+    "shield-alert": ShieldAlert,
+    star: Star,
+    flame: Flame,
+  };
 }
 
 type ArticleSection = {
@@ -55,6 +77,8 @@ type ArticleSection = {
   paragraphs?: string[];
   content?: string;
   images?: string[];
+  image_paths?: string[];
+  accent_color?: string;
 };
 
 type PressRelease = {
@@ -68,6 +92,8 @@ type PressRelease = {
   author?: string;
   article_format?: string;
   is_important?: boolean;
+  important_color?: string;
+  important_icon?: string;
 };
 
 type GalleryImage = {
@@ -84,6 +110,9 @@ const Media = () => {
       title: "Tisková zpráva: Zimní podmínky v Blaine County – Připomínáme důležitá bezpečnostní upozornění",
       excerpt: "Los Santos Sheriff's Department upozorňuje na zvýšenou opatrnost při cestování v zimních podmínkách a připomíná důležitá bezpečnostní opatření pro řidiče a chodce.",
       category: "Bezpečnostní upozornění",
+      is_important: true,
+      important_color: "amber",
+      important_icon: "snowflake",
       sections: [
         {
           title: "Aktuální zimní situace",
@@ -637,7 +666,7 @@ Los Santos Sheriff's Department
     let active = true;
     client
       .from("media_press_releases")
-      .select("date, title, excerpt, category, content, author, article_format, is_important, sections, image_paths")
+      .select("date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, image_paths")
       .eq("status", "published")
       .order("date", { ascending: false })
       .then(({ data, error }) => {
@@ -651,6 +680,12 @@ Los Santos Sheriff's Department
           images: (release.image_paths ?? []).map((path) =>
             client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
           ),
+          sections: (release.sections ?? []).map((section: ArticleSection) => ({
+            ...section,
+            images: (section.image_paths ?? []).map((path) =>
+              client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
+            ),
+          })),
         })) as PressRelease[]);
       });
 
@@ -721,28 +756,34 @@ Los Santos Sheriff's Department
             <div className="space-y-6">
               {visibleReleases.map((release, index) => {
                 const releaseGallery = getReleaseGallery(release);
-                const isWinterRelease = release.date === "2026-12-25";
-                      const isHighlighted = isWinterRelease || release.is_important;
+                const isHighlighted = release.is_important === true;
+                const importantColor = accentStyles[release.important_color ?? "sky"] ?? accentStyles.sky;
+                const ImportantIcon = importantIcons[release.important_icon ?? "alert-triangle"] ?? AlertTriangle;
                 return (
                 <Card
                   key={index}
                         className={`transition-shadow hover:shadow-lg ${
                           isHighlighted
-                      ? "border-t-4 border-t-sky-600 bg-gradient-to-b from-sky-50/40 to-background dark:from-sky-950/20"
+                      ? `border-t-4 ${importantColor.card}`
                       : ""
                   }`}
+                  style={isHighlighted ? {
+                    borderTopColor: ({
+                      slate: "#64748b", sky: "#0ea5e9", emerald: "#10b981", amber: "#f59e0b", rose: "#f43f5e", violet: "#8b5cf6",
+                    } as Record<string, string>)[release.important_color ?? "sky"],
+                  } : undefined}
                 >
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between">
                       <div className="flex-1">
                         <div className="flex items-center space-x-3 mb-3">
-                          <Badge variant="secondary" className={isHighlighted ? "gap-1.5 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : ""}>
-                            {isWinterRelease && <Snowflake className="h-3.5 w-3.5" />}
+                          <Badge variant="secondary" className={isHighlighted ? `gap-1.5 ${importantColor.badge}` : ""}>
+                            {isHighlighted && <ImportantIcon className="h-3.5 w-3.5" />}
                             {release.category}
                           </Badge>
                           {release.is_important && (
-                            <Badge variant="outline" className="gap-1 border-sky-300 text-sky-800 dark:border-sky-800 dark:text-sky-200">
-                              <AlertTriangle className="h-3.5 w-3.5" />
+                            <Badge variant="outline" className={`gap-1 ${importantColor.badge}`}>
+                              <ImportantIcon className="h-3.5 w-3.5" />
                               Důležité
                             </Badge>
                           )}
@@ -764,16 +805,12 @@ Los Santos Sheriff's Department
                                 <section
                                   key={section.title}
                                   className={
-                                    isHighlighted || release.article_format === "warning"
-                                      ? "rounded-xl border border-sky-100 bg-background/80 p-5 space-y-4 shadow-sm md:p-6 dark:border-sky-900/40"
+                                    section.accent_color
+                                      ? `rounded-xl border ${accentStyles[section.accent_color]?.border ?? accentStyles.slate.border} bg-background/80 p-5 space-y-4 shadow-sm md:p-6`
                                       : "space-y-4"
                                   }
                                 >
-                                  <h4 className={
-                                    isHighlighted || release.article_format === "warning"
-                                      ? "border-l-4 border-sky-500 pl-3 text-xl font-semibold text-primary"
-                                      : "text-xl font-semibold text-primary"
-                                  }>
+                                  <h4 className="text-xl font-semibold text-primary">
                                     {section.title}
                                   </h4>
                                   {(section.paragraphs ?? section.content?.split("\n\n") ?? []).map((paragraph, paragraphIndex, paragraphs) => (

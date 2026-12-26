@@ -10,6 +10,9 @@ export type MediaArticleFormat = "standard" | "holiday" | "memorial" | "announce
 export type MediaArticleSection = {
   title: string;
   content: string;
+  image_paths?: string[];
+  accent_color?: string;
+  images?: string[];
 };
 
 let supabaseClient: SupabaseClient | null = null;
@@ -36,6 +39,10 @@ export type MediaPressRelease = {
   author: string;
   article_format: MediaArticleFormat;
   is_important: boolean;
+  important_color?: string;
+  important_icon?: string;
+  important_color?: string;
+  important_icon?: string;
   sections: MediaArticleSection[];
   status: "draft" | "pending" | "published" | "rejected";
   image_paths: string[];

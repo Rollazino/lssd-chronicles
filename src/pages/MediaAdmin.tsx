@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowLeft, Check, Clock3, Eye, LogOut, Pencil, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, Bell, Check, Clock3, Eye, Flame, LogOut, Pencil, Send, ShieldAlert, Snowflake, Star, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +39,8 @@ type ReleaseForm = {
   authorName: string;
   articleFormat: MediaArticleFormat;
   isImportant: boolean;
+  importantColor: string;
+  importantIcon: string;
   sections: MediaArticleSection[];
 };
 
@@ -57,7 +59,9 @@ const emptyForm = (): ReleaseForm => ({
   authorName: "",
   articleFormat: "standard",
   isImportant: false,
-  sections: [{ title: "", content: "" }],
+  importantColor: "sky",
+  importantIcon: "alert-triangle",
+  sections: [{ title: "", content: "", image_paths: [], accent_color: "slate" }],
 });
 
 const formatCategories: Record<MediaArticleFormat, string> = {
@@ -97,6 +101,24 @@ const statusVariants: Record<MediaPressRelease["status"], "secondary" | "default
   rejected: "destructive",
 };
 
+const accentOptions = [
+  { value: "slate", label: "Neutrální", swatch: "bg-slate-500" },
+  { value: "sky", label: "Modrá", swatch: "bg-sky-500" },
+  { value: "emerald", label: "Zelená", swatch: "bg-emerald-500" },
+  { value: "amber", label: "Jantarová", swatch: "bg-amber-500" },
+  { value: "rose", label: "Červená", swatch: "bg-rose-500" },
+  { value: "violet", label: "Fialová", swatch: "bg-violet-500" },
+];
+
+const importantIconOptions = [
+  { value: "alert-triangle", label: "Upozornění", Icon: AlertTriangle },
+  { value: "snowflake", label: "Vločka", Icon: Snowflake },
+  { value: "bell", label: "Zvonek", Icon: Bell },
+  { value: "shield-alert", label: "Bezpečnostní štít", Icon: ShieldAlert },
+  { value: "star", label: "Hvězda", Icon: Star },
+  { value: "flame", label: "Plamen", Icon: Flame },
+];
+
 const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const client = getSupabaseClient();
   const navigate = useNavigate();
@@ -109,6 +131,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const [existingImagePaths, setExistingImagePaths] = useState<string[]>([]);
   const [originalImagePaths, setOriginalImagePaths] = useState<string[]>([]);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [sectionSelectedImages, setSectionSelectedImages] = useState<Record<number, File[]>>({});
+  const [previewSelectedImages, setPreviewSelectedImages] = useState<{ global: string[]; sections: Record<number, string[]> }>({
+    global: [],
+    sections: {},
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -147,7 +174,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("media_press_releases")
-      .select("id, date, title, excerpt, category, content, author, article_format, is_important, sections, status, created_by, created_at, image_paths")
+      .select("id, date, title, excerpt, category, content, author, article_format, is_important, important_color, important_icon, sections, status, created_by, created_at, image_paths")
       .order("created_at", { ascending: false });
 
     if (queryError) {
@@ -258,6 +285,8 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     setExistingImagePaths([]);
     setOriginalImagePaths([]);
     setSelectedImages([]);
+    setSectionSelectedImages({});
+    setPreviewSelectedImages({ global: [], sections: {} });
   };
 
   const handleImageSelection = (event: ChangeEvent<HTMLInputElement>) => {
@@ -341,6 +370,33 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       uploadedImagePaths.push(path);
     }
 
+    const uploadedSectionImagePaths: Record<number, string[]> = {};
+    for (const [sectionIndexString, files] of Object.entries(sectionSelectedImages)) {
+      const sectionIndex = Number(sectionIndexString);
+      uploadedSectionImagePaths[sectionIndex] = [];
+      for (const file of files) {
+        const extension = IMAGE_EXTENSIONS[file.type];
+        const path = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await client.storage
+          .from(PRESS_RELEASE_IMAGE_BUCKET)
+          .upload(path, file, {
+            cacheControl: "3600",
+            contentType: file.type,
+            upsert: false,
+          });
+        if (uploadError) {
+          await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove([
+            ...uploadedImagePaths,
+            ...Object.values(uploadedSectionImagePaths).flat(),
+          ]);
+          setError(`Obrázek ${file.name} se nepodařilo nahrát: ${uploadError.message}.`);
+          setSaving(false);
+          return;
+        }
+        uploadedSectionImagePaths[sectionIndex].push(path);
+      }
+    }
+
     const values = {
       title: form.title,
       date: form.date,
@@ -350,10 +406,17 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       author: `${form.rank.trim()} - ${form.authorName.trim()}`,
       article_format: form.articleFormat,
       is_important: form.isImportant,
+      important_color: form.importantColor,
+      important_icon: form.importantIcon,
       sections: hasSections
-        ? form.sections.map((section) => ({
+        ? form.sections.map((section, sectionIndex) => ({
           title: section.title.trim(),
           content: section.content.trim(),
+          accent_color: section.accent_color ?? "slate",
+          image_paths: [
+            ...(section.image_paths ?? []),
+            ...(uploadedSectionImagePaths[sectionIndex] ?? []),
+          ],
         }))
         : [],
       status,
@@ -368,8 +431,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
           .single();
 
     if (result.error) {
-      const cleanup = uploadedImagePaths.length > 0
-        ? await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(uploadedImagePaths)
+      const allUploadedPaths = [
+        ...uploadedImagePaths,
+        ...Object.values(uploadedSectionImagePaths).flat(),
+      ];
+      const cleanup = allUploadedPaths.length > 0
+        ? await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(allUploadedPaths)
         : null;
       const cleanupMessage = cleanup?.error
         ? ` Nahrané obrázky se navíc nepodařilo uklidit: ${cleanup.error.message}`
@@ -386,6 +453,17 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
         .remove(removedImagePaths);
       if (removeError) {
         setError(`Zpráva byla uložena, ale některé odstraněné obrázky se nepodařilo odebrat z úložiště: ${removeError.message}`);
+      }
+    }
+
+    if (editingId) {
+      const currentSectionPaths = form.sections.flatMap((section) => section.image_paths ?? []);
+      const removedSectionPaths = releases
+        .find((release) => release.id === editingId)
+        ?.sections.flatMap((section) => section.image_paths ?? [])
+        .filter((path) => !currentSectionPaths.includes(path)) ?? [];
+      if (removedSectionPaths.length > 0) {
+        await client.storage.from(PRESS_RELEASE_IMAGE_BUCKET).remove(removedSectionPaths);
       }
     }
 
@@ -448,9 +526,15 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       ...parsedAuthor,
       articleFormat: release.article_format ?? "standard",
       isImportant: release.is_important ?? false,
+      importantColor: release.important_color ?? "sky",
+      importantIcon: release.important_icon ?? "alert-triangle",
       sections: release.sections?.length
-        ? release.sections
-        : [{ title: "", content: "" }],
+        ? release.sections.map((section) => ({
+            ...section,
+            image_paths: section.image_paths ?? [],
+            accent_color: section.accent_color ?? "slate",
+          }))
+        : [{ title: "", content: "", image_paths: [], accent_color: "slate" }],
     });
     setExistingImagePaths(release.image_paths);
     setOriginalImagePaths(release.image_paths);
@@ -619,8 +703,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                           ? form.sections.map((section) => section.content).filter(Boolean).join("\n\n")
                           : form.content,
                         sections: !currentlyUsesSections && nextUsesSections && form.content
-                          ? [{ title: "", content: form.content }]
-                          : form.sections,
+                          ? [{ title: "", content: form.content, image_paths: [], accent_color: "slate" }]
+                          : form.sections.map((section) => ({
+                              ...section,
+                              image_paths: section.image_paths ?? [],
+                              accent_color: section.accent_color ?? "slate",
+                            })),
                       });
                     }}
                   >
@@ -687,11 +775,37 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                 />
                 <div>
                   <Label htmlFor="release-important">Důležitý článek</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Zvýrazní článek na veřejné stránce podobně jako zimní upozornění.
-                  </p>
+                  <p className="text-sm text-muted-foreground">Zvýrazní článek na veřejné stránce.</p>
                 </div>
               </div>
+              {form.isImportant && (
+                <div className="grid gap-5 rounded-lg border p-4 md:grid-cols-2">
+                  <Field label="Barva důležitého článku" id="important-color">
+                    <select
+                      id="important-color"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      value={form.importantColor}
+                      onChange={(event) => setForm({ ...form, importantColor: event.target.value })}
+                    >
+                      {accentOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Symbol důležitého článku" id="important-icon">
+                    <select
+                      id="important-icon"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      value={form.importantIcon}
+                      onChange={(event) => setForm({ ...form, importantIcon: event.target.value })}
+                    >
+                      {importantIconOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              )}
               <Field label="Krátký popis" id="release-excerpt">
                 <Textarea
                   id="release-excerpt"
@@ -762,6 +876,83 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                           })}
                         />
                       </Field>
+                      <Field label={`Barva části ${index + 1}`} id={`release-section-color-${index}`}>
+                        <select
+                          id={`release-section-color-${index}`}
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          value={section.accent_color ?? "slate"}
+                          onChange={(event) => setForm({
+                            ...form,
+                            sections: form.sections.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, accent_color: event.target.value } : item
+                            ),
+                          })}
+                        >
+                          {accentOptions.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field label={`Fotografie části ${index + 1}`} id={`release-section-images-${index}`}>
+                        <Input
+                          id={`release-section-images-${index}`}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          multiple
+                          disabled={saving}
+                          onChange={(event) => {
+                            const files = Array.from(event.currentTarget.files ?? []);
+                            event.currentTarget.value = "";
+                            const accepted = files.filter((file) =>
+                              IMAGE_EXTENSIONS[file.type] && file.size <= MAX_IMAGE_SIZE_BYTES
+                            );
+                            setSectionSelectedImages((current) => ({
+                              ...current,
+                              [index]: [...(current[index] ?? []), ...accepted],
+                            }));
+                          }}
+                        />
+                      </Field>
+                      {((section.image_paths?.length ?? 0) > 0 || (sectionSelectedImages[index]?.length ?? 0) > 0) && (
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                          {(section.image_paths ?? []).map((path, imageIndex) => (
+                            <div key={path} className="space-y-2">
+                              <img src={getImageUrl(path)} alt={`Fotografie části ${index + 1}`} className="h-28 w-full rounded-md border object-cover" />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setForm({
+                                  ...form,
+                                  sections: form.sections.map((item, itemIndex) =>
+                                    itemIndex === index
+                                      ? { ...item, image_paths: (item.image_paths ?? []).filter((itemPath) => itemPath !== path) }
+                                      : item
+                                  ),
+                                })}
+                              >
+                                Odebrat fotografii {imageIndex + 1}
+                              </Button>
+                            </div>
+                          ))}
+                          {(sectionSelectedImages[index] ?? []).map((file, fileIndex) => (
+                            <div key={`${file.name}-${file.lastModified}`} className="flex items-center justify-between gap-2 rounded border p-2 text-sm">
+                              <span className="truncate">{file.name}</span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSectionSelectedImages((current) => ({
+                                  ...current,
+                                  [index]: (current[index] ?? []).filter((_, itemIndex) => itemIndex !== fileIndex),
+                                }))}
+                              >
+                                Odebrat
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       {form.sections.length > 1 && (
                         <Button
                           type="button"
@@ -782,14 +973,14 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                     variant="outline"
                     onClick={() => setForm({
                       ...form,
-                      sections: [...form.sections, { title: "", content: "" }],
+                      sections: [...form.sections, { title: "", content: "", image_paths: [], accent_color: "slate" }],
                     })}
                   >
                     Přidat další část
                   </Button>
                 </div>
               )}
-              <Field label="Fotografie ke zprávě" id="release-images">
+              {["standard", "holiday"].includes(form.articleFormat) && <Field label="Fotografie ke zprávě" id="release-images">
                 <Input
                   id="release-images"
                   type="file"
@@ -801,7 +992,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                 <p className="text-xs text-muted-foreground">
                   Počet obrázků není omezený. Podporujeme JPG, PNG, WebP a GIF do 10 MB na soubor.
                 </p>
-              </Field>
+              </Field>}
               {(existingImagePaths.length > 0 || selectedImages.length > 0) && (
                 <div className="space-y-4">
                   {existingImagePaths.length > 0 && (
@@ -847,6 +1038,45 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                 </div>
               )}
               <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => {
+                    const globalUrls = selectedImages.map((file) => URL.createObjectURL(file));
+                    const sectionUrls: Record<number, string[]> = {};
+                    form.sections.forEach((_, index) => {
+                      sectionUrls[index] = (sectionSelectedImages[index] ?? []).map((file) => URL.createObjectURL(file));
+                    });
+                    setPreviewSelectedImages({ global: globalUrls, sections: sectionUrls });
+                    setPreviewRelease({
+                      id: editingId ?? "draft-preview",
+                      date: form.date,
+                      title: form.title,
+                      excerpt: form.excerpt,
+                      category: form.category,
+                      content: form.content,
+                      author: `${form.rank.trim()} - ${form.authorName.trim()}`,
+                      article_format: form.articleFormat,
+                      is_important: form.isImportant,
+                      important_color: form.importantColor,
+                      important_icon: form.importantIcon,
+                      sections: form.sections.map((section, index) => ({
+                        ...section,
+                        image_paths: [
+                          ...(section.image_paths ?? []),
+                        ],
+                        images: sectionUrls[index] ?? [],
+                      })) as MediaArticleSection[],
+                      status: "draft",
+                      image_paths: existingImagePaths,
+                      created_by: session.user.id,
+                      created_at: "",
+                    });
+                  }}
+                >
+                  <Eye className="mr-2 h-4 w-4" /> Náhled článku
+                </Button>
                 <Button type="submit" disabled={saving}>
                   <Send className="mr-2 h-4 w-4" /> {saving ? "Odesílám…" : "Odeslat ke schválení"}
                 </Button>
@@ -877,7 +1107,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
             <Card><CardContent className="py-8 text-center text-muted-foreground">Zatím tu nejsou žádné zprávy.</CardContent></Card>
           ) : releases.map((release) => (
             <Card key={release.id}>
-              <CardContent className={`flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between ${release.is_important ? "border-l-4 border-sky-500 bg-sky-50/50 dark:bg-sky-950/20" : ""}`}>
+              <CardContent
+                className={`flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between ${release.is_important ? "border-l-4" : ""}`}
+                style={release.is_important ? { borderLeftColor: ({
+                  slate: "#64748b", sky: "#0ea5e9", emerald: "#10b981", amber: "#f59e0b", rose: "#f43f5e", violet: "#8b5cf6",
+                } as Record<string, string>)[release.important_color ?? "sky"] } : undefined}
+              >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={statusVariants[release.status]}>{statusLabels[release.status]}</Badge>
@@ -936,10 +1171,18 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
               </DialogDescription>
             </DialogHeader>
             {previewRelease && (
-              <article className={`space-y-5 rounded-lg p-2 ${previewRelease.is_important ? "border-t-4 border-sky-500 bg-sky-50/50 p-5 dark:bg-sky-950/20" : ""}`}>
+              <article
+                className={`space-y-5 rounded-lg p-2 ${previewRelease.is_important ? "border-t-4 p-5" : ""}`}
+                style={previewRelease.is_important ? { borderTopColor: ({
+                  slate: "#64748b", sky: "#0ea5e9", emerald: "#10b981", amber: "#f59e0b", rose: "#f43f5e", violet: "#8b5cf6",
+                } as Record<string, string>)[previewRelease.important_color ?? "sky"] } : undefined}
+              >
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge variant="secondary">{previewRelease.category}</Badge>
-                  {previewRelease.is_important && <Badge variant="outline">Důležité</Badge>}
+                  {previewRelease.is_important && (() => {
+                    const Icon = importantIconOptions.find((option) => option.value === (previewRelease.important_icon ?? "alert-triangle"))?.Icon ?? AlertTriangle;
+                    return <Badge variant="outline" className="gap-1"><Icon className="h-3.5 w-3.5" />Důležité</Badge>;
+                  })()}
                   <span className="text-sm text-muted-foreground">
                     {new Date(`${previewRelease.date}T00:00:00`).toLocaleDateString("cs-CZ")}
                   </span>
@@ -951,16 +1194,24 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                     {previewRelease.sections.map((section, index) => (
                       <section
                         key={`${section.title}-${index}`}
-                        className={previewRelease.article_format === "warning"
-                          ? "space-y-3 rounded-xl border border-sky-200 bg-background/80 p-5 dark:border-sky-900/50"
-                          : "space-y-3"}
+                        className="space-y-3 rounded-xl border border-border bg-background/80 p-5"
                       >
-                        <h3 className="border-l-4 border-sky-500 pl-3 text-lg font-semibold text-primary">
+                        <h3 className="text-lg font-semibold text-primary">
                           {section.title}
                         </h3>
                         {(section.content ?? "").split("\n\n").map((paragraph, paragraphIndex) => (
                           <p key={paragraphIndex}>{paragraph}</p>
                         ))}
+                        {((section.images?.length ?? 0) > 0 || (section.image_paths?.length ?? 0) > 0) && (
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {(section.image_paths ?? []).map((path) => (
+                              <img key={path} src={getImageUrl(path)} alt={section.title} className="h-auto max-h-[400px] w-full rounded-lg border object-contain" />
+                            ))}
+                            {(section.images ?? []).map((src, imageIndex) => (
+                              <img key={`${src}-${imageIndex}`} src={src} alt={section.title} className="h-auto max-h-[400px] w-full rounded-lg border object-contain" />
+                            ))}
+                          </div>
+                        )}
                       </section>
                     ))}
                   </div>
@@ -976,13 +1227,21 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                     ))}
                   </div>
                 )}
-                {previewRelease.image_paths.length > 0 && (
+                {(previewRelease.image_paths.length > 0 || previewSelectedImages.global.length > 0) && (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {previewRelease.image_paths.map((path, index) => (
                       <img
                         key={path}
                         src={getImageUrl(path)}
                         alt={`${previewRelease.title} – fotografie ${index + 1}`}
+                        className="h-auto max-h-[500px] w-full rounded-lg border object-contain"
+                      />
+                    ))}
+                    {previewSelectedImages.global.map((src, index) => (
+                      <img
+                        key={`${src}-${index}`}
+                        src={src}
+                        alt={`${previewRelease.title} – nová fotografie ${index + 1}`}
                         className="h-auto max-h-[500px] w-full rounded-lg border object-contain"
                       />
                     ))}
