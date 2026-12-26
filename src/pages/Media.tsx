@@ -14,7 +14,8 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
-  Snowflake
+  Snowflake,
+  AlertTriangle
 } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
 import {
@@ -51,7 +52,8 @@ function getTypeColor(type: string) {
 
 type ArticleSection = {
   title: string;
-  paragraphs: string[];
+  paragraphs?: string[];
+  content?: string;
   images?: string[];
 };
 
@@ -64,6 +66,8 @@ type PressRelease = {
   sections?: ArticleSection[];
   images?: string[];
   author?: string;
+  article_format?: string;
+  is_important?: boolean;
 };
 
 type GalleryImage = {
@@ -633,7 +637,7 @@ Los Santos Sheriff's Department
     let active = true;
     client
       .from("media_press_releases")
-      .select("date, title, excerpt, category, content, author, image_paths")
+      .select("date, title, excerpt, category, content, author, article_format, is_important, sections, image_paths")
       .eq("status", "published")
       .order("date", { ascending: false })
       .then(({ data, error }) => {
@@ -656,7 +660,7 @@ Los Santos Sheriff's Department
   }, []);
 
   const getReleaseGallery = (release: PressRelease): GalleryImage[] =>
-    release.sections
+    release.sections?.length
       ? release.sections.flatMap((section) =>
         (section.images ?? []).map((src) => ({ src, alt: section.title }))
       )
@@ -718,11 +722,12 @@ Los Santos Sheriff's Department
               {visibleReleases.map((release, index) => {
                 const releaseGallery = getReleaseGallery(release);
                 const isWinterRelease = release.date === "2026-12-25";
+                      const isHighlighted = isWinterRelease || release.is_important;
                 return (
                 <Card
                   key={index}
-                  className={`transition-shadow hover:shadow-lg ${
-                    isWinterRelease
+                        className={`transition-shadow hover:shadow-lg ${
+                          isHighlighted
                       ? "border-t-4 border-t-sky-600 bg-gradient-to-b from-sky-50/40 to-background dark:from-sky-950/20"
                       : ""
                   }`}
@@ -731,10 +736,16 @@ Los Santos Sheriff's Department
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between">
                       <div className="flex-1">
                         <div className="flex items-center space-x-3 mb-3">
-                          <Badge variant="secondary" className={isWinterRelease ? "gap-1.5 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : ""}>
+                          <Badge variant="secondary" className={isHighlighted ? "gap-1.5 bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : ""}>
                             {isWinterRelease && <Snowflake className="h-3.5 w-3.5" />}
                             {release.category}
                           </Badge>
+                          {release.is_important && (
+                            <Badge variant="outline" className="gap-1 border-sky-300 text-sky-800 dark:border-sky-800 dark:text-sky-200">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              Důležité
+                            </Badge>
+                          )}
                           <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                             <Calendar className="h-4 w-4" />
                             <span>{new Date(release.date).toLocaleDateString("cs-CZ")}</span>
@@ -748,30 +759,30 @@ Los Santos Sheriff's Department
                         </p>
                         {expandedIndex === index && (
                           <div className="mt-4 space-y-4 text-muted-foreground leading-relaxed">
-                            {release.sections
+                            {release.sections?.length
                               ? release.sections.map((section) => (
                                 <section
                                   key={section.title}
                                   className={
-                                    isWinterRelease
+                                    isHighlighted || release.article_format === "warning"
                                       ? "rounded-xl border border-sky-100 bg-background/80 p-5 space-y-4 shadow-sm md:p-6 dark:border-sky-900/40"
                                       : "space-y-4"
                                   }
                                 >
                                   <h4 className={
-                                    isWinterRelease
+                                    isHighlighted || release.article_format === "warning"
                                       ? "border-l-4 border-sky-500 pl-3 text-xl font-semibold text-primary"
                                       : "text-xl font-semibold text-primary"
                                   }>
                                     {section.title}
                                   </h4>
-                                  {section.paragraphs.map((paragraph, paragraphIndex) => (
+                                  {(section.paragraphs ?? section.content?.split("\n\n") ?? []).map((paragraph, paragraphIndex, paragraphs) => (
                                     <p
                                       key={paragraphIndex}
                                       className={
                                         !section.images &&
                                         section === release.sections?.[release.sections.length - 1] &&
-                                        paragraphIndex === section.paragraphs.length - 1
+                                        paragraphIndex === paragraphs.length - 1
                                           ? "font-semibold text-primary"
                                           : undefined
                                       }

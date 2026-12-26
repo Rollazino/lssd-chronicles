@@ -6,6 +6,12 @@ const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
 export const PRESS_RELEASE_IMAGE_BUCKET = "media-press-release-images";
 
+export type MediaArticleFormat = "standard" | "holiday" | "memorial" | "announcement" | "warning";
+export type MediaArticleSection = {
+  title: string;
+  content: string;
+};
+
 let supabaseClient: SupabaseClient | null = null;
 
 export function getSupabaseClient(): SupabaseClient | null {
@@ -28,6 +34,9 @@ export type MediaPressRelease = {
   category: string;
   content: string;
   author: string;
+  article_format: MediaArticleFormat;
+  is_important: boolean;
+  sections: MediaArticleSection[];
   status: "draft" | "pending" | "published" | "rejected";
   image_paths: string[];
   created_by: string;

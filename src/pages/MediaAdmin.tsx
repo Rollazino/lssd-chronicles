@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,8 @@ import {
   getSupabaseClient,
   isSupabaseConfigured,
   PRESS_RELEASE_IMAGE_BUCKET,
+  type MediaArticleFormat,
+  type MediaArticleSection,
   type MediaPressRelease,
 } from "@/lib/supabase";
 
@@ -32,7 +35,11 @@ type ReleaseForm = {
   category: string;
   excerpt: string;
   content: string;
-  author: string;
+  rank: string;
+  authorName: string;
+  articleFormat: MediaArticleFormat;
+  isImportant: boolean;
+  sections: MediaArticleSection[];
 };
 
 const getToday = () => {
@@ -40,14 +47,33 @@ const getToday = () => {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 };
 
-const emptyForm = (author = ""): ReleaseForm => ({
+const emptyForm = (): ReleaseForm => ({
   title: "",
   date: getToday(),
   category: "Oznámení",
   excerpt: "",
   content: "",
-  author,
+  rank: "",
+  authorName: "",
+  articleFormat: "standard",
+  isImportant: false,
+  sections: [{ title: "", content: "" }],
 });
+
+const formatCategories: Record<MediaArticleFormat, string> = {
+  standard: "Oznámení",
+  holiday: "Oslavy a svátky",
+  memorial: "Vzpomínkové dny",
+  announcement: "Oznámení",
+  warning: "Bezpečnostní upozornění",
+};
+
+const parseAuthor = (author: string) => {
+  const signature = author.match(/^(.+?)\s*-\s*(.+)$/);
+  return signature
+    ? { rank: signature[1].trim(), authorName: signature[2].trim() }
+    : { rank: "", authorName: author };
+};
 
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -121,7 +147,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     setError("");
     const { data, error: queryError } = await client
       .from("media_press_releases")
-      .select("id, date, title, excerpt, category, content, author, status, created_by, created_at, image_paths")
+      .select("id, date, title, excerpt, category, content, author, article_format, is_important, sections, status, created_by, created_at, image_paths")
       .order("created_at", { ascending: false });
 
     if (queryError) {
@@ -227,7 +253,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   };
 
   const resetForm = () => {
-    setForm(emptyForm(session?.user.email ?? ""));
+    setForm(emptyForm());
     setEditingId(null);
     setExistingImagePaths([]);
     setOriginalImagePaths([]);
@@ -261,6 +287,30 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
 
   const persistRelease = async (status: "draft" | "pending") => {
     if (!client || !session) return;
+    if (!form.rank.trim()) {
+      setError("Zadejte hodnost autora.");
+      return;
+    }
+    const authorNameParts = form.authorName.trim().split(/\s+/);
+    if (authorNameParts.length < 2) {
+      setError("U podpisu zadejte jméno i příjmení autora.");
+      return;
+    }
+    const hasSections = ["memorial", "announcement", "warning"].includes(form.articleFormat);
+    if (
+      hasSections &&
+      form.sections.some((section) => !section.title.trim() || !section.content.trim())
+    ) {
+      setError("Každá část článku musí mít vyplněný nadpis i text.");
+      return;
+    }
+    const content = hasSections
+      ? form.sections.map((section) => `${section.title.trim()}\n${section.content.trim()}`).join("\n\n")
+      : form.content;
+    if (content.length > 30000) {
+      setError("Celkový text článku může mít nejvýše 30 000 znaků.");
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");
@@ -292,7 +342,20 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     }
 
     const values = {
-      ...form,
+      title: form.title,
+      date: form.date,
+      category: form.category,
+      excerpt: form.excerpt,
+      content,
+      author: `${form.rank.trim()} - ${form.authorName.trim()}`,
+      article_format: form.articleFormat,
+      is_important: form.isImportant,
+      sections: hasSections
+        ? form.sections.map((section) => ({
+          title: section.title.trim(),
+          content: section.content.trim(),
+        }))
+        : [],
       status,
       image_paths: [...existingImagePaths, ...uploadedImagePaths],
     };
@@ -374,6 +437,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   };
 
   const editRelease = (release: MediaPressRelease) => {
+    const parsedAuthor = parseAuthor(release.author);
     setEditingId(release.id);
     setForm({
       title: release.title,
@@ -381,7 +445,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       category: release.category,
       excerpt: release.excerpt,
       content: release.content,
-      author: release.author,
+      ...parsedAuthor,
+      articleFormat: release.article_format ?? "standard",
+      isImportant: release.is_important ?? false,
+      sections: release.sections?.length
+        ? release.sections
+        : [{ title: "", content: "" }],
     });
     setExistingImagePaths(release.image_paths);
     setOriginalImagePaths(release.image_paths);
@@ -533,6 +602,35 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
               }}
             >
               <div className="grid gap-5 md:grid-cols-2">
+                <Field label="Formát článku" id="release-format">
+                  <select
+                    id="release-format"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    value={form.articleFormat}
+                    onChange={(event) => {
+                      const articleFormat = event.target.value as MediaArticleFormat;
+                      const currentlyUsesSections = ["memorial", "announcement", "warning"].includes(form.articleFormat);
+                      const nextUsesSections = ["memorial", "announcement", "warning"].includes(articleFormat);
+                      setForm({
+                        ...form,
+                        articleFormat,
+                        category: formatCategories[articleFormat],
+                        content: currentlyUsesSections && !nextUsesSections
+                          ? form.sections.map((section) => section.content).filter(Boolean).join("\n\n")
+                          : form.content,
+                        sections: !currentlyUsesSections && nextUsesSections && form.content
+                          ? [{ title: "", content: form.content }]
+                          : form.sections,
+                      });
+                    }}
+                  >
+                    <option value="standard">Běžná tisková zpráva</option>
+                    <option value="holiday">Svátek a přání</option>
+                    <option value="memorial">Vzpomínkový článek</option>
+                    <option value="announcement">Oznámení s galerií</option>
+                    <option value="warning">Bezpečnostní upozornění</option>
+                  </select>
+                </Field>
                 <Field label="Nadpis" id="release-title">
                   <Input
                     id="release-title"
@@ -560,15 +658,39 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                     onChange={(event) => setForm({ ...form, category: event.target.value })}
                   />
                 </Field>
-                <Field label="Autor / podpis" id="release-author">
+                <Field label="Hodnost autora" id="release-rank">
                   <Input
-                    id="release-author"
-                    maxLength={120}
+                    id="release-rank"
+                    maxLength={40}
+                    placeholder="Např. Lieutenant"
                     required
-                    value={form.author}
-                    onChange={(event) => setForm({ ...form, author: event.target.value })}
+                    value={form.rank}
+                    onChange={(event) => setForm({ ...form, rank: event.target.value })}
                   />
                 </Field>
+                <Field label="Jméno a příjmení autora" id="release-author-name">
+                  <Input
+                    id="release-author-name"
+                    maxLength={75}
+                    placeholder="Např. Jan Novák"
+                    required
+                    value={form.authorName}
+                    onChange={(event) => setForm({ ...form, authorName: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="flex items-center gap-3 rounded-lg border p-4">
+                <Switch
+                  id="release-important"
+                  checked={form.isImportant}
+                  onCheckedChange={(isImportant) => setForm({ ...form, isImportant })}
+                />
+                <div>
+                  <Label htmlFor="release-important">Důležitý článek</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Zvýrazní článek na veřejné stránce podobně jako zimní upozornění.
+                  </p>
+                </div>
               </div>
               <Field label="Krátký popis" id="release-excerpt">
                 <Textarea
@@ -580,17 +702,93 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                   onChange={(event) => setForm({ ...form, excerpt: event.target.value })}
                 />
               </Field>
-              <Field label="Text tiskové zprávy" id="release-content">
-                <Textarea
+              {["standard", "holiday"].includes(form.articleFormat) ? (
+                <Field
+                  label={form.articleFormat === "holiday" ? "Text přání / svátečního článku" : "Text tiskové zprávy"}
                   id="release-content"
-                  maxLength={30000}
-                  rows={12}
-                  required
-                  value={form.content}
-                  onChange={(event) => setForm({ ...form, content: event.target.value })}
-                />
-                <p className="text-xs text-muted-foreground">Nový odstavec vytvoříte prázdným řádkem.</p>
-              </Field>
+                >
+                  <Textarea
+                    id="release-content"
+                    maxLength={30000}
+                    rows={12}
+                    required
+                    value={form.content}
+                    onChange={(event) => setForm({ ...form, content: event.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground">Nový odstavec vytvoříte prázdným řádkem.</p>
+                </Field>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-medium text-primary">
+                      {form.articleFormat === "warning"
+                        ? "Bezpečnostní tematické bloky"
+                        : form.articleFormat === "memorial"
+                          ? "Vzpomínkové části"
+                          : "Části oznámení"}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Každá část se na webu zobrazí jako samostatný blok. Fotografie přidejte níže.
+                    </p>
+                  </div>
+                  {form.sections.map((section, index) => (
+                    <div key={index} className="space-y-3 rounded-lg border p-4">
+                      <Field label={`Nadpis části ${index + 1}`} id={`release-section-title-${index}`}>
+                        <Input
+                          id={`release-section-title-${index}`}
+                          maxLength={180}
+                          required
+                          value={section.title}
+                          onChange={(event) => setForm({
+                            ...form,
+                            sections: form.sections.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, title: event.target.value } : item
+                            ),
+                          })}
+                        />
+                      </Field>
+                      <Field label={`Text části ${index + 1}`} id={`release-section-content-${index}`}>
+                        <Textarea
+                          id={`release-section-content-${index}`}
+                          maxLength={12000}
+                          rows={5}
+                          required
+                          value={section.content}
+                          onChange={(event) => setForm({
+                            ...form,
+                            sections: form.sections.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, content: event.target.value } : item
+                            ),
+                          })}
+                        />
+                      </Field>
+                      {form.sections.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setForm({
+                            ...form,
+                            sections: form.sections.filter((_, itemIndex) => itemIndex !== index),
+                          })}
+                        >
+                          Odebrat část
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setForm({
+                      ...form,
+                      sections: [...form.sections, { title: "", content: "" }],
+                    })}
+                  >
+                    Přidat další část
+                  </Button>
+                </div>
+              )}
               <Field label="Fotografie ke zprávě" id="release-images">
                 <Input
                   id="release-images"
@@ -679,10 +877,11 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
             <Card><CardContent className="py-8 text-center text-muted-foreground">Zatím tu nejsou žádné zprávy.</CardContent></Card>
           ) : releases.map((release) => (
             <Card key={release.id}>
-              <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between">
+              <CardContent className={`flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between ${release.is_important ? "border-l-4 border-sky-500 bg-sky-50/50 dark:bg-sky-950/20" : ""}`}>
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={statusVariants[release.status]}>{statusLabels[release.status]}</Badge>
+                    {release.is_important && <Badge variant="outline">Důležité</Badge>}
                     <span className="text-sm text-muted-foreground">{new Date(`${release.date}T00:00:00`).toLocaleDateString("cs-CZ")}</span>
                   </div>
                   <h3 className="font-semibold text-primary">{release.title}</h3>
@@ -737,25 +936,46 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
               </DialogDescription>
             </DialogHeader>
             {previewRelease && (
-              <article className="space-y-5">
+              <article className={`space-y-5 rounded-lg p-2 ${previewRelease.is_important ? "border-t-4 border-sky-500 bg-sky-50/50 p-5 dark:bg-sky-950/20" : ""}`}>
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge variant="secondary">{previewRelease.category}</Badge>
+                  {previewRelease.is_important && <Badge variant="outline">Důležité</Badge>}
                   <span className="text-sm text-muted-foreground">
                     {new Date(`${previewRelease.date}T00:00:00`).toLocaleDateString("cs-CZ")}
                   </span>
                 </div>
                 <h2 className="text-2xl font-semibold text-primary">{previewRelease.title}</h2>
                 <p className="text-muted-foreground">{previewRelease.excerpt}</p>
-                <div className="space-y-4 leading-relaxed text-muted-foreground">
-                  {previewRelease.content.split("\n\n").map((paragraph, index, paragraphs) => (
-                    <p
-                      key={index}
-                      className={index === paragraphs.length - 1 ? "font-semibold text-primary" : undefined}
-                    >
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
+                {previewRelease.sections?.length ? (
+                  <div className="space-y-4 leading-relaxed text-muted-foreground">
+                    {previewRelease.sections.map((section, index) => (
+                      <section
+                        key={`${section.title}-${index}`}
+                        className={previewRelease.article_format === "warning"
+                          ? "space-y-3 rounded-xl border border-sky-200 bg-background/80 p-5 dark:border-sky-900/50"
+                          : "space-y-3"}
+                      >
+                        <h3 className="border-l-4 border-sky-500 pl-3 text-lg font-semibold text-primary">
+                          {section.title}
+                        </h3>
+                        {(section.content ?? "").split("\n\n").map((paragraph, paragraphIndex) => (
+                          <p key={paragraphIndex}>{paragraph}</p>
+                        ))}
+                      </section>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-4 leading-relaxed text-muted-foreground">
+                    {previewRelease.content.split("\n\n").map((paragraph, index, paragraphs) => (
+                      <p
+                        key={index}
+                        className={index === paragraphs.length - 1 ? "font-semibold text-primary" : undefined}
+                      >
+                        {paragraph}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {previewRelease.image_paths.length > 0 && (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {previewRelease.image_paths.map((path, index) => (

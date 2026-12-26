@@ -8,7 +8,7 @@ Create a project at [supabase.com](https://supabase.com). In the project dashboa
 
 ## 2. Create the schema and secure policies
 
-In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/migrations/202612240001_media_press_releases.sql`, and run it.
+In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/migrations/202612240001_media_press_releases.sql`, and run it. Then run `supabase/migrations/202612240003_media_article_templates.sql` to enable article formats, structured sections, and importance highlighting.
 
 In **Authentication → Providers → Email**, keep public sign-ups disabled. Create the first account from the dashboard, then promote it to administrator in SQL Editor:
 
