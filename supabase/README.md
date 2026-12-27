@@ -41,6 +41,8 @@ supabase functions deploy notify-approval --project-ref YOUR_PROJECT_REF
 
 `SITE_URL` is optional and makes the Discord notification link to `/admin`. Supabase supplies the function's Supabase URL and keys. The function verifies the signed-in submitter, confirms the submitted record is still pending and belongs to them, and only then sends the notification. Wanted-person notifications include the case number but not the person's name or contact details. If delivery fails, the submission remains saved and the admin panel displays an error so the Discord setup or delivery can be checked.
 
+Approval notifications explicitly mention the Discord user ID configured as `discordMentionUserId` in `supabase/functions/notify-approval/index.ts`. To change the mentioned user, update that ID and redeploy the function; `allowed_mentions` is restricted to that user.
+
 ## Web administration and permissions
 
 Sign in at `/admin`, or use the administration icon in the navigation. The sign-in page is public, but only accounts created by the administrator can sign in; the panel itself requires an account with access. It is one shared panel with separate Media, Oznámení úvodní stránky, Command, End of Watch, and Hledané osoby sections. New accounts start with Media contributor access. A web administrator can grant or revoke each section independently under **Oprávnění účtů**; administrator accounts retain full access.

@@ -8,6 +8,7 @@ const corsHeaders = {
 
 const kinds = ["media", "announcement", "wanted", "command", "endofwatch"] as const;
 type ApprovalKind = (typeof kinds)[number];
+const discordMentionUserId = "275335685970460672";
 
 type PendingItem = {
   id: string;
@@ -168,7 +169,8 @@ Deno.serve(async (request) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        allowed_mentions: { parse: [] },
+        content: `<@${discordMentionUserId}>`,
+        allowed_mentions: { parse: [], users: [discordMentionUserId] },
         embeds: [{
           title: "Čeká položka ke schválení",
           description: `**Sekce:** ${sectionName[kind]}\n**Položka:** ${itemName}`,
