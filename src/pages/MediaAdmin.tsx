@@ -169,6 +169,10 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const rankOptions = getRankOptions(MEDIA_RANKS, form.rank);
+  const categoryOptions = Array.from(new Set([
+    ...releases.map((release) => release.category.trim()).filter(Boolean),
+    form.category.trim(),
+  ].filter(Boolean)));
 
   useEffect(() => {
     if (!client) {
@@ -854,13 +858,17 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
                   />
                 </Field>
                 <Field label="Kategorie" id="release-category">
-                  <Input
+                  <select
                     id="release-category"
-                    maxLength={100}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     required
                     value={form.category}
                     onChange={(event) => setForm({ ...form, category: event.target.value })}
-                  />
+                  >
+                    {categoryOptions.map((category) => (
+                      <option key={category} value={category}>{category}</option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Hodnost autora" id="release-rank">
                   <select
