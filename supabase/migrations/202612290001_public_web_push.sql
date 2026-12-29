@@ -18,3 +18,9 @@ create table if not exists public.public_push_notification_claims (
 alter table public.public_push_notification_claims enable row level security;
 revoke all on public.public_push_notification_claims from public, anon, authenticated;
 grant select, insert, delete on public.public_push_notification_claims to service_role;
+
+-- The push Edge Function verifies publication records with the service-role key.
+grant usage on schema public to service_role;
+grant select, update on public.media_press_releases to service_role;
+grant select, update on public.home_announcements to service_role;
+grant select, update on public.wanted_cases to service_role;
