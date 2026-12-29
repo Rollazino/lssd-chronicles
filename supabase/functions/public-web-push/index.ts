@@ -183,7 +183,7 @@ Deno.serve(async (request) => {
     ? "id, title, status, published_at"
     : kind === "announcement"
       ? "id, title, status, published_at"
-      : "id, case_type, case_number, status, published_at, expires_on";
+      : "id, case_type, case_number, person_name, status, published_at, expires_on";
   const { data: item, error: itemError } = await serviceClient
     .from(table)
     .select(columns)
@@ -232,10 +232,10 @@ Deno.serve(async (request) => {
     : kind === "announcement"
       ? "Nové oznámení"
       : item.case_type === "missing"
-        ? "Nová pohřešovaná osoba"
-        : "Nová hledaná osoba";
+        ? `Pohřešovaná osoba – ${item.person_name}`
+        : `Hledaná osoba – ${item.person_name}`;
   const body = kind === "wanted"
-    ? `Případ ${item.case_number} byl zveřejněn. Otevřete web pro podrobnosti.`
+    ? `Nový případ ${item.case_number}. Otevřete web pro podrobnosti.`
     : item.title;
   const url = kind === "article" ? "/media" : kind === "announcement" ? "/#oznameni" : "/hledane-osoby";
   const message = JSON.stringify({ title, body, url, tag: notificationKey });
