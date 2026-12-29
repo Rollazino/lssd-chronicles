@@ -55,6 +55,8 @@ supabase secrets set --project-ref YOUR_PROJECT_REF SITE_URL="https://YOUR-DOMAI
 supabase functions deploy public-web-push --no-verify-jwt --project-ref YOUR_PROJECT_REF
 ```
 
+The function automatically allows the bare and `www` variants of `SITE_URL`. To allow another public origin (for example a staging domain), set `ALLOWED_PUSH_ORIGINS` as a comma-separated list of full origins.
+
 Set `VITE_WEB_PUSH_PUBLIC_KEY` to the same VAPID public key in `.env.local` and in the hosting provider's build-time environment. Rebuild and upload the frontend after setting it. The Edge Function disables gateway JWT verification so anonymous visitors can subscribe; it validates the website origin and push endpoint, and separately verifies an administrator session before sending publication notifications.
 
 Push notifications require HTTPS and browser permission. On iPhone/iPad, users must first use **Share → Add to Home Screen**, open the installed web app, and then opt in. Other browsers may also offer installation, but can subscribe directly when they support Web Push. Articles added only to the static source archive and deployed with the frontend do not trigger a push; the publication notification is wired to items published through web administration.

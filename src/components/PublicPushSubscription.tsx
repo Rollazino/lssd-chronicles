@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocalization } from "@/lib/localization-context";
-import { isPublicWebPushConfigured } from "@/lib/public-web-push";
+import { getPublicPushFunctionError, isPublicWebPushConfigured } from "@/lib/public-web-push";
 import { getSupabaseClient } from "@/lib/supabase";
 
 function decodeApplicationServerKey(value: string): Uint8Array {
@@ -83,7 +83,7 @@ const PublicPushSubscription = () => {
       });
       if (error) {
         if (!existingSubscription) await subscription.unsubscribe();
-        throw new Error(error.message);
+        throw new Error(await getPublicPushFunctionError(error));
       }
       setSubscribed(true);
       setMessage(t("pushEnabled"));
@@ -107,7 +107,7 @@ const PublicPushSubscription = () => {
         const { error } = await client.functions.invoke("public-web-push", {
           body: { action: "unsubscribe", endpoint: subscription.endpoint },
         });
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(await getPublicPushFunctionError(error));
         await subscription.unsubscribe();
       }
       setSubscribed(false);

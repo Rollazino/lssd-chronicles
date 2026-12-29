@@ -59,6 +59,19 @@ Deno.serve(async (request) => {
   }
 
   const allowedOrigins = new Set([siteOrigin, "http://localhost:5173"]);
+  const siteHostname = new URL(siteOrigin).hostname;
+  if (siteHostname.startsWith("www.")) {
+    allowedOrigins.add(`${new URL(siteOrigin).protocol}//${siteHostname.slice(4)}`);
+  } else if (!siteHostname.includes("localhost")) {
+    allowedOrigins.add(`${new URL(siteOrigin).protocol}//www.${siteHostname}`);
+  }
+  for (const origin of (Deno.env.get("ALLOWED_PUSH_ORIGINS") ?? "").split(",")) {
+    try {
+      allowedOrigins.add(new URL(origin.trim()).origin);
+    } catch {
+      // Ignore empty or invalid optional origins.
+    }
+  }
   const requestOrigin = request.headers.get("Origin");
   const originAllowed = !requestOrigin || allowedOrigins.has(requestOrigin);
   const corsHeaders = new Headers({
