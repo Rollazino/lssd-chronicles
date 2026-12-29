@@ -96,11 +96,13 @@ type WantedAdminProps = {
 const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
   const [cases, setCases] = useState<WantedCase[]>([]);
   const [form, setForm] = useState<CaseForm>(emptyForm());
+  const [suggestedCaseNumber, setSuggestedCaseNumber] = useState<string | null>(null);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingStatus, setEditingStatus] = useState<WantedCaseStatus | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingCaseNumber, setLoadingCaseNumber] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -109,13 +111,26 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
   const loadCases = useCallback(async () => {
     setError("");
-    const { data, error: queryError } = await client
-      .from("wanted_cases")
-      .select("id, case_type, alert_level, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, created_by, created_at")
-      .order("created_at", { ascending: false });
-    if (queryError) setError(`Případy se nepodařilo načíst: ${queryError.message}`);
-    else setCases((data ?? []) as WantedCase[]);
+    setLoadingCaseNumber(true);
+    const [casesResult, suggestionResult] = await Promise.all([
+      client
+        .from("wanted_cases")
+        .select("id, case_type, alert_level, case_number, person_name, age, summary, aliases, reward, build, origin, height_weight, hair_eyes, charges, physical_description, last_seen_location, last_seen_date, contact_information, photo_url, photo_paths, photo_positions, status, expires_on, view_count, created_by, created_at")
+        .order("created_at", { ascending: false }),
+      client.rpc("suggest_next_wanted_case_number", { p_year: new Date().getFullYear() }),
+    ]);
+    const errors: string[] = [];
+    if (casesResult.error) errors.push(`Případy se nepodařilo načíst: ${casesResult.error.message}`);
+    else setCases((casesResult.data ?? []) as WantedCase[]);
+    if (suggestionResult.error) {
+      setSuggestedCaseNumber(null);
+      errors.push(`Návrh čísla případu se nepodařilo načíst: ${suggestionResult.error.message}`);
+    } else {
+      setSuggestedCaseNumber(suggestionResult.data);
+    }
+    setError(errors.join(" "));
     setLoading(false);
+    setLoadingCaseNumber(false);
   }, [client]);
 
   useEffect(() => { void loadCases(); }, [loadCases]);
@@ -370,7 +385,24 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                 </select>
               </Field>
               <Field label="Číslo případu" id="wanted-case-number">
-                <Input id="wanted-case-number" required maxLength={40} value={form.case_number} onChange={(event) => setForm({ ...form, case_number: event.target.value })} placeholder="Např. LSSD-2026-001" />
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input id="wanted-case-number" required maxLength={40} value={form.case_number} onChange={(event) => setForm({ ...form, case_number: event.target.value })} placeholder="Např. LSSD-2026-001" />
+                  {!editingId && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={loadingCaseNumber || !suggestedCaseNumber}
+                      onClick={() => {
+                        if (suggestedCaseNumber) setForm((current) => ({ ...current, case_number: suggestedCaseNumber }));
+                      }}
+                    >
+                      {loadingCaseNumber ? "Načítám…" : "Použít návrh"}
+                    </Button>
+                  )}
+                </div>
+                {!editingId && suggestedCaseNumber && (
+                  <p className="text-sm text-muted-foreground">Navrhované číslo: {suggestedCaseNumber}</p>
+                )}
               </Field>
               <Field label="Jméno osoby" id="wanted-person-name">
                 <Input id="wanted-person-name" required maxLength={120} value={form.person_name} onChange={(event) => setForm({ ...form, person_name: event.target.value })} />
