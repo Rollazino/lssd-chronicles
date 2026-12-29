@@ -14,6 +14,7 @@ import WebPermissionAdmin from "@/components/WebPermissionAdmin";
 import WantedAdmin from "@/components/WantedAdmin";
 import HomeAnnouncementAdmin from "@/components/HomeAnnouncementAdmin";
 import { notifyApproval } from "@/lib/approval-notifications";
+import { notifyPublicPush } from "@/lib/public-web-push";
 import {
   Dialog,
   DialogContent,
@@ -483,6 +484,7 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
       status,
       image_paths: [...existingImagePaths, ...uploadedImagePaths],
     };
+    const shouldNotify = status === "published" && editingStatus !== "published";
     const result = editingId
       ? await client.from("media_press_releases").update(values).eq("id", editingId).select("id").single()
       : await client
@@ -537,6 +539,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     );
     resetForm();
     await loadReleases();
+    if (shouldNotify) {
+      const notificationError = await notifyPublicPush(client, "article", result.data.id);
+      if (notificationError) {
+        setError(`Zpráva byla zveřejněna, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
+      }
+    }
     if (status === "pending") {
       const notificationError = await notifyApproval(client, "media", result.data.id);
       if (notificationError) {
@@ -562,6 +570,12 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     }
     setNotice(status === "published" ? "Zpráva byla zveřejněna." : "Zpráva byla vrácena autorovi k úpravě.");
     await loadReleases();
+    if (status === "published" && release.status !== "published") {
+      const notificationError = await notifyPublicPush(client, "article", release.id);
+      if (notificationError) {
+        setError(`Zpráva byla zveřejněna, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
+      }
+    }
   };
 
   const deleteRelease = async (release: MediaPressRelease) => {

@@ -1,0 +1,18 @@
+{
+  "name": "Los Santos Sheriff's Department",
+  "short_name": "LSSD",
+  "description": "Oficiální web Los Santos Sheriff's Department",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a5f",
+  "icons": [
+    {
+      "src": "/images/lssd-logo.png",
+      "sizes": "366x366",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

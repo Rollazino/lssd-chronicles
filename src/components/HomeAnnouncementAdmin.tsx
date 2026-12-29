@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { notifyApproval } from "@/lib/approval-notifications";
+import { notifyPublicPush } from "@/lib/public-web-push";
 import { PRESS_RELEASE_IMAGE_BUCKET } from "@/lib/supabase";
 import { type HomeAnnouncement, type HomeAnnouncementPriority, type HomeAnnouncementStatus } from "@/lib/home-announcements";
 
@@ -143,6 +144,7 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
       image_paths: [...retainedImagePaths, ...uploadedPaths],
       status,
     };
+    const shouldNotify = status === "published" && editing?.status !== "published";
     const result = editing
       ? await client.from("home_announcements").update(values).eq("id", editing.id).select("id").single()
       : await client.from("home_announcements").insert({ ...values, created_by: userId }).select("id").single();
@@ -167,6 +169,12 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
     setNotice(status === "published" ? "Oznámení bylo zveřejněno." : status === "draft" ? "Koncept byl uložen." : "Oznámení bylo odesláno ke schválení.");
     clearForm();
     await loadAnnouncements();
+    if (shouldNotify) {
+      const notificationError = await notifyPublicPush(client, "announcement", result.data.id);
+      if (notificationError) {
+        setError(`Oznámení bylo zveřejněno, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
+      }
+    }
     if (status === "pending") {
       const notificationError = await notifyApproval(client, "announcement", result.data.id);
       if (notificationError) {
@@ -203,6 +211,12 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
     }
     setNotice(status === "published" ? "Oznámení bylo zveřejněno." : "Oznámení bylo vráceno autorovi.");
     await loadAnnouncements();
+    if (status === "published" && item.status !== "published") {
+      const notificationError = await notifyPublicPush(client, "announcement", item.id);
+      if (notificationError) {
+        setError(`Oznámení bylo zveřejněno, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
+      }
+    }
   };
 
   const remove = async (item: HomeAnnouncement) => {

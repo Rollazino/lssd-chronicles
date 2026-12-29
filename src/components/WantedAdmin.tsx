@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { notifyApproval } from "@/lib/approval-notifications";
+import { notifyPublicPush } from "@/lib/public-web-push";
 import { Eye, X } from "lucide-react";
 import {
   formatRewardDisplay,
@@ -209,6 +210,8 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       expires_on: form.expires_on || null,
       status,
     };
+    const shouldNotify = status === "published"
+      && cases.find((item) => item.id === editingId)?.status !== "published";
 
     const result = editingId
       ? await client.from("wanted_cases").update(values).eq("id", editingId).select("id").single()
@@ -237,6 +240,12 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setNotice(status === "published" ? "Případ byl zveřejněn." : status === "resolved" ? "Případ byl uzavřen." : "Případ byl uložen ke schválení.");
     resetForm();
     await loadCases();
+    if (shouldNotify) {
+      const notificationError = await notifyPublicPush(client, "wanted", result.data.id);
+      if (notificationError) {
+        setError(`Případ byl zveřejněn, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
+      }
+    }
     if (status === "pending") {
       const notificationError = await notifyApproval(client, "wanted", result.data.id);
       if (notificationError) {
@@ -258,6 +267,12 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     }
     setNotice(`Případ „${item.case_number}“: ${statusLabels[status].toLowerCase()}.`);
     await loadCases();
+    if (status === "published" && item.status !== "published") {
+      const notificationError = await notifyPublicPush(client, "wanted", item.id);
+      if (notificationError) {
+        setError(`Případ byl zveřejněn, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
+      }
+    }
   };
 
   const deleteCase = async (item: WantedCase) => {

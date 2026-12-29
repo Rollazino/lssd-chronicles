@@ -2,6 +2,7 @@ import { Facebook, Twitter, Youtube, Mail, Phone, MapPin, Instagram, Music } fro
 import { NavLink } from "react-router-dom";
 import lssdBadge from "@/assets/lssd-logo.png";
 import { useLocalization } from "@/lib/localization-context";
+import PublicPushSubscription from "@/components/PublicPushSubscription";
 
 const Footer = () => {
   const { t } = useLocalization();
@@ -91,17 +92,7 @@ const Footer = () => {
               </a>
             </div>
 
-            {/*    
-            <div className="text-sm space-y-2">
-              <p className="font-medium">Komunitní upozornění</p>
-              <p className="text-xs opacity-80">
-                Přihlaste se k odběru tísňových oznámení a novinek z komunity
-              </p>
-              <button className="text-accent hover:underline text-xs font-medium">
-                Přihlásit odběr →
-              </button>
-            </div>
-            */}
+            <PublicPushSubscription />
           </div>
           
           

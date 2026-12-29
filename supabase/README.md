@@ -25,7 +25,7 @@ where email = 'admin@example.com';
 
 Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/admin/activate` so they can set their own password. Public sign-up must remain disabled.
 
-Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`, `supabase/migrations/202612260007_wanted_alert_levels.sql`, and `supabase/migrations/202612260008_discord_approval_notifications.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, per-photo positioning and alert levels, aggregate public view counts, and private notification deduplication.
+Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`, `supabase/migrations/202612260007_wanted_alert_levels.sql`, `supabase/migrations/202612260008_discord_approval_notifications.sql`, and `supabase/migrations/202612290001_public_web_push.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, per-photo positioning and alert levels, aggregate public view counts, private notification deduplication, and public push subscriptions.
 
 ## Discord approval notifications
 
@@ -42,6 +42,22 @@ supabase functions deploy notify-approval --project-ref YOUR_PROJECT_REF
 `SITE_URL` is optional and makes the Discord notification link to `/admin`. Supabase supplies the function's Supabase URL and keys. The function verifies the signed-in submitter, confirms the submitted record is still pending and belongs to them, and only then sends the notification. Wanted-person notifications include the case number but not the person's name or contact details. If delivery fails, the submission remains saved and the admin panel displays an error so the Discord setup or delivery can be checked.
 
 Approval notifications explicitly mention the Discord user ID configured as `discordMentionUserId` in `supabase/functions/notify-approval/index.ts`. To change the mentioned user, update that ID and redeploy the function; `allowed_mentions` is restricted to that user.
+
+## Public web push notifications
+
+Visitors can opt in to browser push notifications from the footer. The site sends a notification when an administrator publishes a Media article, homepage announcement, or wanted/missing-person case. Drafts and submissions waiting for approval do not trigger a push. Wanted and missing-person pushes include only the case number, not a person's name or contact details. Visitors can turn off their subscription in the same footer control.
+
+Generate a VAPID key pair with `npx web-push generate-vapid-keys`. Keep the private key only in Supabase secrets. Set the public key in the frontend build environment and both keys in the Edge Function environment:
+
+```sh
+supabase secrets set --project-ref YOUR_PROJECT_REF VAPID_PUBLIC_KEY="YOUR_PUBLIC_KEY" VAPID_PRIVATE_KEY="YOUR_PRIVATE_KEY" VAPID_SUBJECT="mailto:admin@YOUR-DOMAIN"
+supabase secrets set --project-ref YOUR_PROJECT_REF SITE_URL="https://YOUR-DOMAIN"
+supabase functions deploy public-web-push --no-verify-jwt --project-ref YOUR_PROJECT_REF
+```
+
+Set `VITE_WEB_PUSH_PUBLIC_KEY` to the same VAPID public key in `.env.local` and in the hosting provider's build-time environment. Rebuild and upload the frontend after setting it. The Edge Function disables gateway JWT verification so anonymous visitors can subscribe; it validates the website origin and push endpoint, and separately verifies an administrator session before sending publication notifications.
+
+Push notifications require HTTPS and browser permission. On iPhone/iPad, users must first use **Share → Add to Home Screen**, open the installed web app, and then opt in. Other browsers may also offer installation, but can subscribe directly when they support Web Push. Articles added only to the static source archive and deployed with the frontend do not trigger a push; the publication notification is wired to items published through web administration.
 
 ## Web administration and permissions
 
@@ -62,7 +78,7 @@ http://localhost:5173/admin/activate
 
 ## 3. Configure and deploy the frontend
 
-Copy `.env.example` to `.env.local` and fill in the project URL and publishable key. Set the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build-time environment variables on the hosting provider before building the site.
+Copy `.env.example` to `.env.local` and fill in the project URL, publishable key, and VAPID public key. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_WEB_PUSH_PUBLIC_KEY` as build-time environment variables on the hosting provider before building the site.
 
 After configuration, build and upload the site as usual. The current press-release archive stays in the frontend; new database releases are added to it only after an administrator approves them.
 
@@ -72,7 +88,7 @@ The image migration creates a public image bucket with authenticated upload/dele
 
 ## 4. Deploy to FORPSI with WebFTP
 
-1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` before building. Vite embeds these public settings in the generated frontend. Do not upload `.env.local`.
+1. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_WEB_PUSH_PUBLIC_KEY` in `.env.local` before building. Vite embeds these public settings in the generated frontend. Do not upload `.env.local`.
 2. Run `bun run build` (or `npm run build`). The deployable files are in `dist`.
 3. In WebFTP, make a backup of the current website files. Open the document-root folder that currently contains the site's `index.html`; its name depends on the FORPSI hosting setup.
 4. Upload the **contents** of `dist` to that document root, including `index.html`, `assets`, `images`, and `.htaccess`. Do not upload the `dist` folder as a nested folder. If a `.htaccess` already exists, back it up and merge the SPA rewrite rule instead of overwriting unrelated rules.
