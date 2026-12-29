@@ -483,6 +483,9 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
         : [],
       status,
       image_paths: [...existingImagePaths, ...uploadedImagePaths],
+      ...(status === "published" && editingStatus !== "published"
+        ? { published_at: new Date().toISOString() }
+        : {}),
     };
     const shouldNotify = status === "published" && editingStatus !== "published";
     const result = editingId
@@ -562,7 +565,10 @@ const MediaAdmin = ({ activation = false }: MediaAdminProps) => {
     setError("");
     const { error: updateError } = await client
       .from("media_press_releases")
-      .update({ status })
+      .update({
+        status,
+        ...(status === "published" ? { published_at: new Date().toISOString() } : {}),
+      })
       .eq("id", release.id);
     if (updateError) {
       setError(`Stav zprávy se nepodařilo změnit: ${updateError.message}`);

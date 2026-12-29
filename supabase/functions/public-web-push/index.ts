@@ -189,9 +189,32 @@ Deno.serve(async (request) => {
     .select(columns)
     .eq("id", payload.id)
     .maybeSingle();
-  if (itemError) return jsonResponse(500, { error: "The published item could not be verified" }, corsHeaders);
-  if (!item || item.status !== "published" || !item.published_at) {
+  if (itemError) {
+    console.error("Published item verification failed:", {
+      kind,
+      id: payload.id,
+      message: itemError.message,
+      code: itemError.code,
+      details: itemError.details,
+      hint: itemError.hint,
+    });
+    return jsonResponse(500, { error: `The published item could not be verified: ${itemError.message}` }, corsHeaders);
+  }
+  if (!item || item.status !== "published") {
     return jsonResponse(403, { error: "Only a published item can trigger a push notification" }, corsHeaders);
+  }
+  if (!item.published_at) {
+    const initializedPublishedAt = new Date().toISOString();
+    const { error: timestampError } = await serviceClient
+      .from(table)
+      .update({ published_at: initializedPublishedAt })
+      .eq("id", payload.id)
+      .eq("status", "published");
+    if (timestampError) {
+      console.error("Published timestamp could not be initialized:", timestampError);
+      return jsonResponse(500, { error: "The publication timestamp could not be initialized" }, corsHeaders);
+    }
+    item.published_at = initializedPublishedAt;
   }
   if (kind === "wanted" && item.expires_on && item.expires_on < new Date().toISOString().slice(0, 10)) {
     return jsonResponse(403, { error: "An expired case cannot trigger a push notification" }, corsHeaders);

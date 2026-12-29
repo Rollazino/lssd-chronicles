@@ -209,6 +209,10 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
       ),
       expires_on: form.expires_on || null,
       status,
+      ...(status === "published"
+        && cases.find((item) => item.id === editingId)?.status !== "published"
+        ? { published_at: new Date().toISOString() }
+        : {}),
     };
     const shouldNotify = status === "published"
       && cases.find((item) => item.id === editingId)?.status !== "published";
@@ -260,7 +264,13 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
   const changeStatus = async (item: WantedCase, status: WantedCaseStatus) => {
     setError("");
-    const { error: updateError } = await client.from("wanted_cases").update({ status }).eq("id", item.id);
+    const { error: updateError } = await client
+      .from("wanted_cases")
+      .update({
+        status,
+        ...(status === "published" ? { published_at: new Date().toISOString() } : {}),
+      })
+      .eq("id", item.id);
     if (updateError) {
       setError(`Stav případu se nepodařilo změnit: ${updateError.message}`);
       return;

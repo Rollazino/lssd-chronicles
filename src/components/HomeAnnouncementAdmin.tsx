@@ -143,6 +143,9 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
       author: form.author.trim(),
       image_paths: [...retainedImagePaths, ...uploadedPaths],
       status,
+      ...(status === "published" && editing?.status !== "published"
+        ? { published_at: new Date().toISOString() }
+        : {}),
     };
     const shouldNotify = status === "published" && editing?.status !== "published";
     const result = editing
@@ -204,7 +207,13 @@ const HomeAnnouncementAdmin = ({ client, userId, isAdmin }: Props) => {
 
   const changeStatus = async (item: HomeAnnouncement, status: HomeAnnouncementStatus) => {
     setError("");
-    const { error: updateError } = await client.from("home_announcements").update({ status }).eq("id", item.id);
+    const { error: updateError } = await client
+      .from("home_announcements")
+      .update({
+        status,
+        ...(status === "published" ? { published_at: new Date().toISOString() } : {}),
+      })
+      .eq("id", item.id);
     if (updateError) {
       setError(`Stav oznámení se nepodařilo změnit: ${updateError.message}`);
       return;
