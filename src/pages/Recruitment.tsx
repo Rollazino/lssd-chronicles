@@ -90,7 +90,7 @@ const Recruitment = () => {
       
       {/* Hero Section */}
       <section
-        className="py-24 bg-gradient-to-br from-primary/10 to-accent/10 relative"
+        className="page-hero py-24 relative"
         style={{
           backgroundImage: `url(${recruitmentBg})`,
           backgroundSize: "cover",

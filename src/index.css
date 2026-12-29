@@ -2,49 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LSSD Professional Sheriff Department Design System
-All colors MUST be HSL - Sheriff department branding with dark greens, beige, browns, and black
-*/
+/* LSSD visual system: forest green, warm ivory, and muted gold. */
 
 @layer base {
   :root {
     color-scheme: light;
 
     /* Sheriff Department Brand Colors */
-    --background: 42 23% 95%; /* Warm beige background */
-    --foreground: 20 14% 15%; /* Dark brown text */
+    --background: 42 26% 96%;
+    --foreground: 158 18% 13%;
 
-    --card: 42 25% 97%;
-    --card-foreground: 20 14% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 158 18% 13%;
 
-    --popover: 42 25% 97%;
-    --popover-foreground: 20 14% 15%;
+    --popover: 42 26% 98%;
+    --popover-foreground: 158 18% 13%;
 
-    /* Primary: Deep Sheriff Green */
-    --primary: 120 25% 20%; /* Deep forest green */
-    --primary-foreground: 42 23% 95%;
+    --primary: 158 35% 17%;
+    --primary-foreground: 42 30% 96%;
 
-    /* Secondary: Sheriff Beige */
-    --secondary: 42 20% 85%; /* Light beige */
-    --secondary-foreground: 20 14% 15%;
+    --secondary: 43 32% 88%;
+    --secondary-foreground: 158 18% 13%;
 
-    /* Muted: Subtle browns */
-    --muted: 35 15% 88%;
-    --muted-foreground: 35 8% 45%;
+    --muted: 42 18% 92%;
+    --muted-foreground: 155 8% 42%;
 
-    /* Accent: Badge Gold */
-    --accent: 45 75% 55%; /* Sheriff badge gold */
-    --accent-foreground: 20 14% 15%;
+    --accent: 41 63% 55%;
+    --accent-foreground: 158 22% 12%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 42 23% 95%;
 
-    /* Professional borders */
-    --border: 35 15% 80%;
-    --input: 35 15% 88%;
-    --ring: 120 25% 20%;
+    --border: 42 14% 84%;
+    --input: 42 14% 86%;
+    --ring: 158 35% 30%;
 
-    --radius: 0.5rem;
+    --radius: 0.875rem;
 
     --sidebar-background: 0 0% 98%;
 
@@ -62,45 +55,43 @@ All colors MUST be HSL - Sheriff department branding with dark greens, beige, br
 
     --sidebar-ring: 217.2 91.2% 59.8%;
 
-    --sheriff-gradient: linear-gradient(135deg, hsl(120 25% 20%) 0%, hsl(120 25% 15%) 100%);
-    --badge-glow: 0 0 20px hsl(45 75% 55% / 0.3);
+    --sheriff-gradient: linear-gradient(135deg, hsl(158 35% 20%) 0%, hsl(158 40% 12%) 100%);
+    --badge-glow: 0 8px 26px hsl(41 63% 55% / 0.2);
   }
 
   .dark {
     color-scheme: dark;
 
-    /* Dark mode for professional sheriff website */
-    --background: 20 14% 8%; /* Very dark brown */
-    --foreground: 42 23% 95%;
+    --background: 160 15% 8%;
+    --foreground: 42 24% 94%;
 
-    --card: 20 14% 12%;
-    --card-foreground: 42 23% 95%;
+    --card: 160 14% 11%;
+    --card-foreground: 42 24% 94%;
 
-    --popover: 20 14% 12%;
-    --popover-foreground: 42 23% 95%;
+    --popover: 160 14% 11%;
+    --popover-foreground: 42 24% 94%;
 
-    --primary: 120 25% 25%; /* Slightly lighter green for dark mode */
-    --primary-foreground: 42 23% 95%;
+    --primary: 153 29% 33%;
+    --primary-foreground: 42 24% 96%;
 
-    --secondary: 20 14% 18%;
-    --secondary-foreground: 42 23% 95%;
+    --secondary: 160 12% 18%;
+    --secondary-foreground: 42 24% 94%;
 
-    --muted: 20 14% 15%;
-    --muted-foreground: 35 8% 65%;
+    --muted: 160 10% 15%;
+    --muted-foreground: 42 8% 67%;
 
-    --accent: 45 75% 65%; /* Brighter gold for dark mode */
-    --accent-foreground: 20 14% 8%;
+    --accent: 41 66% 61%;
+    --accent-foreground: 160 15% 8%;
 
     --destructive: 0 62.8% 50%;
     --destructive-foreground: 42 23% 95%;
 
-    --border: 20 14% 20%;
-    --input: 20 14% 18%;
-    --ring: 120 25% 25%;
+    --border: 160 9% 23%;
+    --input: 160 9% 19%;
+    --ring: 153 29% 43%;
     
-    /* Sheriff department gradients and special styles */
-    --sheriff-gradient: linear-gradient(135deg, hsl(120 25% 20%) 0%, hsl(120 25% 15%) 100%);
-    --badge-glow: 0 0 20px hsl(45 75% 55% / 0.3);
+    --sheriff-gradient: linear-gradient(135deg, hsl(158 35% 20%) 0%, hsl(158 40% 12%) 100%);
+    --badge-glow: 0 8px 26px hsl(41 63% 55% / 0.2);
   }
   
   /* Custom sheriff department styles */
@@ -191,6 +182,120 @@ All colors MUST be HSL - Sheriff department branding with dark greens, beige, br
 
   body {
     @apply bg-background text-foreground;
+    font-family: Inter, "Segoe UI", sans-serif;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: hsl(var(--accent) / 0.35);
+    color: hsl(var(--foreground));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+
+  img {
+    height: auto;
+  }
+
+  .bg-card {
+    background-image: linear-gradient(145deg, hsl(var(--card)), hsl(var(--card) / 0.88));
+  }
+
+  .professional-shadow {
+    box-shadow: 0 18px 48px hsl(158 24% 12% / 0.12);
+  }
+
+  .lssd-nav {
+    border-color: hsl(0 0% 100% / 0.1);
+    background: hsl(158 35% 14% / 0.96);
+    color: hsl(42 30% 95%);
+    box-shadow: 0 8px 28px hsl(158 30% 8% / 0.16);
+  }
+
+  .lssd-nav .text-primary {
+    color: hsl(42 30% 95%);
+  }
+
+  .lssd-nav .text-muted-foreground {
+    color: hsl(42 18% 74%);
+  }
+
+  .lssd-nav .lssd-nav-link {
+    color: hsl(42 20% 85%);
+  }
+
+  .lssd-nav .lssd-nav-link:hover,
+  .lssd-nav .lssd-nav-link[aria-current="page"] {
+    background: hsl(0 0% 100% / 0.1);
+    color: hsl(var(--accent));
+  }
+
+  .lssd-nav .border-input {
+    border-color: hsl(0 0% 100% / 0.2);
+    background: hsl(0 0% 100% / 0.06);
+    color: hsl(42 30% 95%);
+  }
+
+  .home-hero {
+    min-height: min(760px, calc(100svh - 4rem));
+    background-color: hsl(158 32% 12%);
+  }
+
+  .home-hero-image {
+    transform: scale(1.015);
+    animation: hero-image-reveal 1.2s ease-out both;
+  }
+
+  .home-hero-content {
+    text-shadow: 0 2px 24px hsl(158 30% 5% / 0.22);
+  }
+
+  .home-hero-title {
+    font-size: clamp(3rem, 7vw, 6.7rem);
+    line-height: 0.98;
+    letter-spacing: -0.055em;
+    text-wrap: balance;
+  }
+
+  .home-hero-eyebrow {
+    letter-spacing: 0.2em;
+  }
+
+  .home-stat-card {
+    border: 1px solid hsl(var(--border) / 0.78);
+    box-shadow: 0 10px 32px hsl(158 24% 12% / 0.05);
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  }
+
+  .home-stat-card:hover {
+    transform: translateY(-4px);
+    border-color: hsl(var(--accent) / 0.6);
+    box-shadow: 0 18px 40px hsl(158 24% 12% / 0.1);
+  }
+
+  .home-section-heading {
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  @keyframes hero-image-reveal {
+    from { transform: scale(1.06); }
+    to { transform: scale(1.015); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-hero-image {
+      animation: none;
+    }
+
+    .home-stat-card {
+      transition: none;
+    }
   }
 }
 
@@ -380,5 +485,130 @@ All colors MUST be HSL - Sheriff department branding with dark greens, beige, br
 @media (prefers-reduced-motion: reduce) {
   .christmas-snowfall {
     display: none;
+  }
+}
+
+.site-content h1,
+.site-content h2,
+.site-content h3 {
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.site-content .site-card {
+  border-color: hsl(var(--border) / 0.8);
+  border-radius: 1.1rem;
+  box-shadow: 0 12px 32px hsl(158 24% 12% / 0.065);
+}
+
+.site-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.site-content textarea,
+.site-content select {
+  border-color: hsl(var(--border));
+  border-radius: 0.7rem;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.site-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.site-content textarea:focus,
+.site-content select:focus {
+  border-color: hsl(var(--ring));
+  outline: none;
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.15);
+}
+
+.site-content table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.site-content th {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.site-content tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.site-content tbody tr:hover {
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+.page-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 1px solid hsl(0 0% 100% / 0.1);
+  background:
+    radial-gradient(ellipse at 18% 0%, hsl(41 63% 55% / 0.13), transparent 42%),
+    radial-gradient(ellipse at 90% 100%, hsl(158 36% 38% / 0.24), transparent 48%),
+    linear-gradient(135deg, hsl(158 35% 15%), hsl(160 28% 10%));
+}
+
+.page-hero::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--accent) / 0.65), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.page-hero > .container {
+  position: relative;
+  z-index: 1;
+}
+
+.page-hero h1,
+.page-hero h2 {
+  color: hsl(42 30% 96%);
+}
+
+.page-hero p {
+  color: hsl(42 17% 78%);
+}
+
+.page-hero .inline-flex.items-center.rounded-full {
+  border-color: hsl(var(--accent) / 0.45);
+  background-color: hsl(0 0% 100% / 0.06);
+  color: hsl(42 30% 92%);
+}
+
+.site-footer {
+  border-top: 1px solid hsl(var(--accent) / 0.36);
+  background-image: linear-gradient(135deg, hsl(158 35% 16%), hsl(160 32% 10%));
+}
+
+.site-footer a {
+  text-decoration-color: hsl(var(--accent) / 0.55);
+  text-underline-offset: 0.22em;
+}
+
+.site-footer a:hover {
+  color: hsl(var(--accent));
+}
+
+@media (max-width: 640px) {
+  .page-hero {
+    padding-top: 4.5rem;
+    padding-bottom: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-content .site-card,
+  .site-content tbody tr,
+  .site-content input,
+  .site-content textarea,
+  .site-content select {
+    transition: none;
   }
 }

@@ -292,26 +292,39 @@ const Index = () => {
       )}
 
       {/* Hero Section */}
-      <section className="relative h-[80vh] flex items-center justify-center overflow-hidden">
+      <section className="home-hero relative flex items-center overflow-hidden">
         <div
-          className="absolute inset-0 bg-cover bg-center"
+          className="home-hero-image absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: `url(${lssdHQ})` }}
         >
-          <div className="absolute inset-0 bg-primary/70"></div>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0b211a]/95 via-[#0b211a]/72 to-[#0b211a]/25"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b211a]/55 via-transparent to-[#0b211a]/15"></div>
         </div>
 
-        <div className="relative z-10 text-center text-primary-foreground max-w-4xl mx-auto px-4">
-          <h1 className="text-5xl md:text-7xl font-bold mb-6">
-            Los Santos Sheriff's Department
-          </h1>
-          <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto leading-relaxed">
-            {t("homeTagline")}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" variant="secondary" className="text-lg px-8">
-              <AlertTriangle className="mr-2 h-5 w-5" />
-              {t("emergency")}
-            </Button>
+        <div className="home-hero-content relative z-10 w-full max-w-7xl mx-auto px-6 py-24 text-primary-foreground sm:px-10 lg:px-14">
+          <div className="max-w-3xl">
+            <p className="home-hero-eyebrow mb-6 flex items-center gap-3 text-xs font-semibold uppercase text-amber-200 sm:text-sm">
+              <span className="h-px w-9 bg-amber-300"></span>
+              Los Santos County · Est. 1872
+            </p>
+            <h1 className="home-hero-title mb-7 max-w-4xl font-semibold">
+              Los Santos Sheriff's Department
+            </h1>
+            <p className="mb-9 max-w-2xl text-lg leading-relaxed text-white/85 sm:text-xl">
+              {t("homeTagline")}
+            </p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button size="lg" variant="secondary" className="min-h-12 px-6 text-base font-semibold shadow-lg">
+                <AlertTriangle className="mr-2 h-5 w-5" />
+                {t("emergency")}
+              </Button>
+              <ScrollToTopNavLink to="/recruitment">
+                <Button size="lg" variant="outline" className="min-h-12 w-full border-white/40 bg-white/5 px-6 text-base text-white backdrop-blur-sm hover:bg-white hover:text-primary sm:w-auto">
+                  {t("joinUs")}
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </ScrollToTopNavLink>
+            </div>
             {/*
             <Button size="lg" variant="outline" className="text-lg px-8 bg-primary-foreground/10 border-primary-foreground text-primary-foreground hover:bg-primary-foreground hover:text-primary">
               <Phone className="mr-2 h-5 w-5" />
@@ -364,7 +377,7 @@ const Index = () => {
               </div> */}
               <div>
                   <Badge variant="outline" className="mb-4">{t("welcomeMessage")}</Badge>
-                  <h2 className="text-3xl md:text-4xl font-bold text-primary mb-4">
+                  <h2 className="home-section-heading text-3xl md:text-4xl font-bold text-primary mb-4">
                     {t("sheriffMessage")}
                   </h2>
                 </div>
@@ -398,7 +411,7 @@ const Index = () => {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {quickStats.map((stat, index) => (
-              <Card key={index} className="text-center">
+              <Card key={index} className="home-stat-card text-center">
                 <CardContent className="pt-6">
                   <stat.icon className="h-8 w-8 mx-auto text-primary mb-3" />
                   <p className="text-3xl font-bold text-primary mb-1">{stat.value}</p>
@@ -416,7 +429,7 @@ const Index = () => {
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-12">
               <Badge variant="outline" className="mb-4">{t("latestUpdates")}</Badge>
-              <h2 className="text-3xl md:text-4xl font-bold text-primary mb-4">
+              <h2 className="home-section-heading text-3xl md:text-4xl font-bold text-primary mb-4">
                 {t("announcements")}
               </h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
@@ -548,7 +561,7 @@ const Index = () => {
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <Badge variant="outline" className="mb-4">{t("departmentServices")}</Badge>
-            <h2 className="text-3xl md:text-4xl font-bold text-primary mb-4">
+            <h2 className="home-section-heading text-3xl md:text-4xl font-bold text-primary mb-4">
               {t("quickAccess")}
             </h2>
             <p className="text-muted-foreground max-w-2xl mx-auto">

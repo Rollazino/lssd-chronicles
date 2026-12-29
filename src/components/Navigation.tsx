@@ -72,7 +72,7 @@ const Navigation = ({ className }: { className?: string }) => {
           key={item.to}
           to={item.to}
           className={({ isActive }) =>
-            `shrink-0 whitespace-nowrap rounded-md px-2.5 py-2 transition-colors font-medium ${
+            `lssd-nav-link shrink-0 whitespace-nowrap rounded-md px-2.5 py-2 transition-colors font-medium ${
               isActive
                 ? "bg-primary text-primary-foreground"
                 : "text-foreground hover:bg-accent hover:text-accent-foreground"
@@ -88,7 +88,7 @@ const Navigation = ({ className }: { className?: string }) => {
 
   return (
     <nav
-      className={`sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 professional-shadow ${className}`}
+      className={`lssd-nav sticky top-0 z-50 w-full border-b backdrop-blur ${className ?? ""}`}
     >
       <div className="container mx-auto px-4">
         <div className="flex min-h-16 items-center justify-between gap-2 py-2">

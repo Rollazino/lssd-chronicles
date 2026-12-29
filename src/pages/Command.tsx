@@ -70,7 +70,7 @@ const Command = () => {
       {/* <UnderConstructionOverlay /> */}
 
       {/* Hero Section */}
-      <section className="py-24 bg-gradient-to-br from-primary/10 to-accent/10">
+      <section className="page-hero py-24">
         <div className="container mx-auto px-4 text-center">
           <Badge variant="outline" className="mb-6">Vedení</Badge>
           <h1 className="text-4xl md:text-6xl font-bold text-primary mb-6">

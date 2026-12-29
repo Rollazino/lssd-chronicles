@@ -66,7 +66,7 @@ const Wanted = () => {
 
   return (
     <main className="container mx-auto min-h-[60vh] px-4 py-12">
-      <header className="mx-auto mb-10 max-w-3xl text-center">
+      <header className="page-hero mx-auto mb-10 max-w-3xl rounded-2xl px-6 py-12 text-center">
         <Badge variant="outline" className="mb-4">Veřejná výzva</Badge>
         <h1 className="text-4xl font-bold text-primary sm:text-5xl">Hledané a pohřešované osoby</h1>
         <p className="mt-4 text-lg text-muted-foreground">
