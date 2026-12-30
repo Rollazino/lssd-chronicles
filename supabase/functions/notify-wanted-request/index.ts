@@ -33,7 +33,8 @@ Deno.serve(async (request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const webhookValue = Deno.env.get("DISCORD_WANTED_REQUEST_WEBHOOK_URL");
+  const webhookValue = Deno.env.get("DISCORD_WANTED_REQUEST_WEBHOOK_URL")
+    || Deno.env.get("DISCORD_APPROVAL_WEBHOOK_URL");
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !webhookValue) {
     return jsonResponse(500, { error: "Wanted-request Discord notifications are not configured" });
   }

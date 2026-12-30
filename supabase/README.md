@@ -45,7 +45,7 @@ Approval notifications explicitly mention the Discord user ID configured as `dis
 
 ## Wanted-case Discord notifications
 
-Members with the **Hledané osoby** permission see **Požádat o změnu případu** on published cases. They can request edits, closure, removal, or another action and include an explanation. The request is saved in a private table visible only to its requester and administrators, then sent to the administrator's Discord channel. It does not modify or remove the public case. Configure a separate webhook for that channel:
+Members with the **Hledané osoby** permission see **Požádat o změnu případu** on published cases. They can request edits, closure, removal, or another action and include an explanation. The request is saved in a private table visible only to its requester and administrators, then sent to the administrator's Discord channel, where administrators can also review it in `/admin` → **Hledané osoby**. It does not modify or remove the public case. Configure a separate webhook for that channel, or omit it to reuse `DISCORD_APPROVAL_WEBHOOK_URL`:
 
 ```sh
 supabase secrets set --project-ref YOUR_PROJECT_REF DISCORD_WANTED_REQUEST_WEBHOOK_URL="https://discord.com/api/webhooks/..."
@@ -60,7 +60,7 @@ supabase secrets set --project-ref YOUR_PROJECT_REF SITE_URL="https://YOUR-DOMAI
 supabase functions deploy notify-wanted-publication --project-ref YOUR_PROJECT_REF
 ```
 
-The two webhook URLs should be different if requests should go to administrators and publication notices to members. Both functions validate the signed-in user's database permissions and only notify for a recent, matching request or publication. Discord webhook URLs remain Supabase secrets and are never exposed in the browser. A failed delivery is reported in the website; the saved request or published case remains intact.
+Deploy `notify-wanted-request` after updating it. The two webhook URLs should be different if requests should go to administrators and publication notices to members. Both functions validate the signed-in user's database permissions and only notify for a recent, matching request or publication. Discord webhook URLs remain Supabase secrets and are never exposed in the browser. A failed delivery is reported in the website; the saved request or published case remains intact.
 
 ## Public web push notifications
 

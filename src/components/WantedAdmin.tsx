@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -87,6 +88,23 @@ const imageTypes: Record<string, string> = {
 };
 const maxImageSize = 10 * 1024 * 1024;
 const maxPhotos = 8;
+const requestActionLabels = {
+  edit: "Úprava údajů",
+  close: "Uzavření případu",
+  delete: "Odstranění případu",
+  other: "Jiné",
+} as const;
+
+type WantedCaseRequest = {
+  id: string;
+  case_type: WantedCaseType;
+  case_number: string;
+  person_name: string;
+  action: keyof typeof requestActionLabels;
+  details: string;
+  requester_id: string;
+  created_at: string;
+};
 
 type WantedAdminProps = {
   client: SupabaseClient;
@@ -96,6 +114,8 @@ type WantedAdminProps = {
 
 const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
   const [cases, setCases] = useState<WantedCase[]>([]);
+  const [caseRequests, setCaseRequests] = useState<WantedCaseRequest[]>([]);
+  const [previewCase, setPreviewCase] = useState<WantedCase | null>(null);
   const [form, setForm] = useState<CaseForm>(emptyForm());
   const [suggestedCaseNumber, setSuggestedCaseNumber] = useState<string | null>(null);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
@@ -123,6 +143,17 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     const errors: string[] = [];
     if (casesResult.error) errors.push(`Případy se nepodařilo načíst: ${casesResult.error.message}`);
     else setCases((casesResult.data ?? []) as WantedCase[]);
+    if (isAdmin) {
+      const { data, error: requestsError } = await client
+        .from("wanted_case_requests")
+        .select("id, case_type, case_number, person_name, action, details, requester_id, created_at")
+        .order("created_at", { ascending: false });
+      if (requestsError) {
+        errors.push(`Žádosti o změnu se nepodařilo načíst: ${requestsError.message}`);
+      } else {
+        setCaseRequests((data ?? []) as WantedCaseRequest[]);
+      }
+    }
     if (suggestionResult.error) {
       setSuggestedCaseNumber(null);
       errors.push(`Návrh čísla případu se nepodařilo načíst: ${suggestionResult.error.message}`);
@@ -132,7 +163,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setError(errors.join(" "));
     setLoading(false);
     setLoadingCaseNumber(false);
-  }, [client]);
+  }, [client, isAdmin]);
 
   useEffect(() => { void loadCases(); }, [loadCases]);
 
@@ -374,6 +405,34 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
 
   return (
     <div className="space-y-6">
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Žádosti o změnu ({caseRequests.length})</CardTitle>
+            <CardDescription>Požadavky přispěvatelů k již zveřejněným případům.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {loading ? <p className="text-sm text-muted-foreground">Načítám žádosti…</p> : caseRequests.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Zatím nebyla podána žádná žádost.</p>
+            ) : caseRequests.map((request) => (
+              <article key={request.id} className="space-y-2 rounded-lg border p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={request.case_type === "missing" ? "secondary" : "destructive"}>
+                    {request.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}
+                  </Badge>
+                  <Badge variant="outline">{requestActionLabels[request.action]}</Badge>
+                </div>
+                <p className="font-semibold">{request.case_number} · {request.person_name}</p>
+                <p className="whitespace-pre-wrap text-sm">{request.details}</p>
+                <p className="text-xs text-muted-foreground">
+                  Odesláno {new Date(request.created_at).toLocaleString("cs-CZ")}
+                </p>
+              </article>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>{editingId ? "Upravit případ" : "Nový případ"}</CardTitle>
@@ -598,6 +657,11 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
                 <p className="text-sm text-muted-foreground">Zobrazení: {item.view_count}{item.expires_on ? ` · Platnost do ${item.expires_on}` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {isAdmin && item.status === "pending" && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setPreviewCase(item)}>
+                    <Eye className="mr-2 h-4 w-4" /> Náhled
+                  </Button>
+                )}
                 {(isAdmin || item.status === "draft" || item.status === "pending" || item.status === "rejected") && (
                   <Button type="button" size="sm" variant="outline" onClick={() => editCase(item)}>Upravit</Button>
                 )}
@@ -621,11 +685,99 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
           ))}
         </CardContent>
       </Card>
+      <Dialog open={Boolean(previewCase)} onOpenChange={(open) => {
+        if (!open) setPreviewCase(null);
+      }}>
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Náhled čekajícího případu</DialogTitle>
+            <DialogDescription>Takto budou údaje viditelné ve veřejné výzvě po zveřejnění.</DialogDescription>
+          </DialogHeader>
+          {previewCase && <WantedCasePreview item={previewCase} photoUrl={photoUrl} />}
+        </DialogContent>
+      </Dialog>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="text-sm text-primary" role="status">{notice}</p>}
     </div>
   );
 };
+
+function WantedCasePreview({
+  item,
+  photoUrl,
+}: {
+  item: WantedCase;
+  photoUrl: (path: string) => string;
+}) {
+  const photos = item.photo_paths.length ? item.photo_paths : item.photo_url ? [item.photo_url] : [];
+  const positions = normalizePhotoPositions(item.photo_positions, photos.length);
+
+  return (
+    <article className="overflow-hidden rounded-lg border border-slate-300/70 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-slate-50">
+      <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_1.2fr]">
+        {photos.length > 0 ? (
+          <div className="grid content-start gap-3 sm:grid-cols-2 md:grid-cols-1">
+            {photos.map((path, index) => (
+              <img
+                key={`${path}-${index}`}
+                src={photoUrl(path)}
+                alt={`Fotografie osoby ${index + 1}`}
+                className="aspect-[4/3] w-full rounded-lg border border-white/15 object-cover"
+                style={{ objectPosition: objectPosition(positions[index]) }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex aspect-[4/3] items-center justify-center rounded-lg border border-dashed border-white/20 bg-white/5 text-sm text-slate-400">
+            Bez fotografie
+          </div>
+        )}
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Badge className={item.case_type === "missing" ? "bg-amber-500 text-slate-950" : "bg-sky-700 text-white"}>
+              {item.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}
+            </Badge>
+            <Badge variant="outline" className={WANTED_ALERT_BADGE_CLASSES[item.alert_level]}>
+              {getWantedAlertLabel(item.case_type, item.alert_level)}
+            </Badge>
+          </div>
+          <div>
+            <h2 className="text-3xl font-bold">{item.person_name}</h2>
+            <p className="mt-1 text-sm font-semibold tracking-widest text-slate-400">{item.case_number}</p>
+          </div>
+          <p className="leading-relaxed text-slate-200">{item.summary}</p>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            {item.age !== null && <PreviewDetail label="Věk" value={String(item.age)} />}
+            {item.build && <PreviewDetail label="Postava" value={item.build} />}
+            {item.origin && <PreviewDetail label="Původ" value={item.origin} />}
+            {item.height_weight && <PreviewDetail label="Výška / váha" value={item.height_weight} />}
+            {item.hair_eyes && <PreviewDetail label="Vlasy / oči" value={item.hair_eyes} />}
+            {item.case_type === "missing" && item.last_seen_location && <PreviewDetail label="Naposledy spatřen/a" value={item.last_seen_location} />}
+            {item.case_type === "missing" && item.last_seen_date && <PreviewDetail label="Datum spatření" value={item.last_seen_date} />}
+            {item.case_type === "wanted" && item.aliases && <PreviewDetail label="Přezdívky" value={item.aliases} />}
+            {item.case_type === "wanted" && <PreviewDetail label="Odměna" value={formatRewardDisplay(item.reward)} />}
+          </div>
+          {item.case_type === "wanted" && item.charges.length > 0 && (
+            <div className="border-t border-white/10 pt-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Obvinění / trestné činy</p>
+              <ul className="mt-1 list-inside list-disc text-sm text-slate-200">
+                {item.charges.map((charge) => <li key={charge}>{charge}</li>)}
+              </ul>
+            </div>
+          )}
+          {item.physical_description && <p className="border-t border-white/10 pt-3 text-sm text-slate-200">{item.physical_description}</p>}
+          {item.case_type === "wanted" && (
+            <>
+              {item.last_seen_location && <PreviewDetail label="Poslední známá lokalita" value={item.last_seen_location} />}
+              {item.last_seen_date && <PreviewDetail label="Datum posledního výskytu" value={item.last_seen_date} />}
+            </>
+          )}
+          <p className="rounded-md bg-white/10 p-3 text-sm"><strong>Informace / tip:</strong> {item.contact_information}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return <div className="space-y-2"><Label htmlFor={id}>{label}</Label>{children}</div>;
