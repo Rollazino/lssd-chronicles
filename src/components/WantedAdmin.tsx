@@ -97,6 +97,7 @@ const requestActionLabels = {
 
 type WantedCaseRequest = {
   id: string;
+  case_id: string | null;
   case_type: WantedCaseType;
   case_number: string;
   person_name: string;
@@ -146,7 +147,7 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     if (isAdmin) {
       const { data, error: requestsError } = await client
         .from("wanted_case_requests")
-        .select("id, case_type, case_number, person_name, action, details, requester_id, created_at")
+        .select("id, case_id, case_type, case_number, person_name, action, details, requester_id, created_at")
         .order("created_at", { ascending: false });
       if (requestsError) {
         errors.push(`Žádosti o změnu se nepodařilo načíst: ${requestsError.message}`);
@@ -414,21 +415,46 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
           <CardContent className="space-y-4">
             {loading ? <p className="text-sm text-muted-foreground">Načítám žádosti…</p> : caseRequests.length === 0 ? (
               <p className="text-sm text-muted-foreground">Zatím nebyla podána žádná žádost.</p>
-            ) : caseRequests.map((request) => (
-              <article key={request.id} className="space-y-2 rounded-lg border p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={request.case_type === "missing" ? "secondary" : "destructive"}>
-                    {request.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}
-                  </Badge>
-                  <Badge variant="outline">{requestActionLabels[request.action]}</Badge>
-                </div>
-                <p className="font-semibold">{request.case_number} · {request.person_name}</p>
-                <p className="whitespace-pre-wrap text-sm">{request.details}</p>
-                <p className="text-xs text-muted-foreground">
-                  Odesláno {new Date(request.created_at).toLocaleString("cs-CZ")}
-                </p>
-              </article>
-            ))}
+            ) : caseRequests.map((request) => {
+              const requestedCase = cases.find((item) => item.id === request.case_id);
+              const requestAction = !requestedCase
+                ? <p className="text-sm text-muted-foreground">Případ už není dostupný k úpravě.</p>
+                : request.action === "close"
+                  ? (
+                    <Button type="button" size="sm" onClick={() => void changeStatus(requestedCase, "resolved")}>
+                      Uzavřít případ
+                    </Button>
+                  )
+                  : request.action === "delete"
+                    ? (
+                      <Button type="button" size="sm" variant="destructive" onClick={() => void deleteCase(requestedCase)}>
+                        Odstranit případ
+                      </Button>
+                    )
+                    : (
+                      <Button type="button" size="sm" variant="outline" onClick={() => editCase(requestedCase)}>
+                        Upravit případ
+                      </Button>
+                    );
+              return (
+                <article key={request.id} className="space-y-3 rounded-lg border p-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={request.case_type === "missing" ? "secondary" : "destructive"}>
+                        {request.case_type === "missing" ? "Pohřešovaná osoba" : "Hledaná osoba"}
+                      </Badge>
+                      <Badge variant="outline">{requestActionLabels[request.action]}</Badge>
+                    </div>
+                    <p className="font-semibold">{request.case_number} · {request.person_name}</p>
+                    <p className="whitespace-pre-wrap text-sm">{request.details}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Odesláno {new Date(request.created_at).toLocaleString("cs-CZ")}
+                    </p>
+                  </div>
+                  {requestAction}
+                </article>
+              );
+            })}
           </CardContent>
         </Card>
       )}
