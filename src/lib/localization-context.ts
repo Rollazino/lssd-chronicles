@@ -4,7 +4,6 @@ import type { TranslationKey } from "./localization";
 
 export interface LocalizationContextValue {
   language: Language;
-  setLanguage: (language: Language) => void;
   t: (key: TranslationKey) => string;
 }
 

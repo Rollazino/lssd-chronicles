@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
-import { languages, type Language } from "./languages";
+import type { Language } from "./languages";
 import { LocalizationContext, type LocalizationContextValue } from "./localization-context";
 
 const messages = {
@@ -497,26 +497,19 @@ const messages = {
 
 export type TranslationKey = keyof (typeof messages)["cs"];
 
-function getInitialLanguage(): Language {
-  const savedLanguage = window.localStorage.getItem("lssd-language");
-  return languages.includes(savedLanguage as Language) ? (savedLanguage as Language) : "cs";
-}
-
 export function LocalizationProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<Language>(getInitialLanguage);
+  const language: Language = "cs";
 
   useEffect(() => {
-    window.localStorage.setItem("lssd-language", language);
     document.documentElement.lang = language;
-  }, [language]);
+  }, []);
 
   const value = useMemo<LocalizationContextValue>(
     () => ({
       language,
-      setLanguage,
       t: (key) => messages[language][key] ?? messages.cs[key],
     }),
-    [language],
+    [],
   );
 
   return <LocalizationContext.Provider value={value}>{children}</LocalizationContext.Provider>;

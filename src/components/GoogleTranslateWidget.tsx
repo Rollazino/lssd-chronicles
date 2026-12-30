@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { languages } from "@/lib/languages";
-import { useLocalization } from "@/lib/localization-context";
 
 declare global {
   interface Window {
@@ -18,10 +16,22 @@ declare global {
 
 let googleTranslateScript: Promise<void> | undefined;
 
+function clearGoogleTranslatePreference() {
+  const expiredCookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+  document.cookie = expiredCookie;
+
+  const hostnameParts = window.location.hostname.split(".");
+  for (let index = 0; index < hostnameParts.length - 1; index += 1) {
+    const domain = hostnameParts.slice(index).join(".");
+    document.cookie = `${expiredCookie}; domain=${domain}`;
+  }
+}
+
 function loadGoogleTranslate(): Promise<void> {
   if (window.google?.translate?.TranslateElement) return Promise.resolve();
   if (googleTranslateScript) return googleTranslateScript;
 
+  clearGoogleTranslatePreference();
   googleTranslateScript = new Promise((resolve, reject) => {
     window.googleTranslateElementInit = () => resolve();
     const script = document.createElement("script");
@@ -39,20 +49,10 @@ function loadGoogleTranslate(): Promise<void> {
 
 const GoogleTranslateWidget = ({ id }: { id: string }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { setLanguage } = useLocalization();
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    let observer: MutationObserver | undefined;
-    let attachedSelect: HTMLSelectElement | undefined;
-
-    const handleLanguageChange = (event: Event) => {
-      const selectedLanguage = languages.find(
-        (language) => language === (event.currentTarget as HTMLSelectElement).value,
-      );
-      if (selectedLanguage) setLanguage(selectedLanguage);
-    };
 
     loadGoogleTranslate()
       .then(() => {
@@ -65,19 +65,6 @@ const GoogleTranslateWidget = ({ id }: { id: string }) => {
         }
 
         new constructor({ pageLanguage: "cs", autoDisplay: false }, id);
-
-        const bindLanguageSelect = () => {
-          const select = containerRef.current?.querySelector<HTMLSelectElement>(".goog-te-combo");
-          if (select && select !== attachedSelect) {
-            attachedSelect?.removeEventListener("change", handleLanguageChange);
-            attachedSelect = select;
-            attachedSelect.addEventListener("change", handleLanguageChange);
-          }
-        };
-
-        observer = new MutationObserver(bindLanguageSelect);
-        observer.observe(containerRef.current, { childList: true, subtree: true });
-        bindLanguageSelect();
       })
       .catch(() => {
         if (!cancelled) setLoadError(true);
@@ -85,10 +72,8 @@ const GoogleTranslateWidget = ({ id }: { id: string }) => {
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
-      attachedSelect?.removeEventListener("change", handleLanguageChange);
     };
-  }, [id, setLanguage]);
+  }, [id]);
 
   return (
     <div className="google-translate-control">
