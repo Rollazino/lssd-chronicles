@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Eye, MapPin, Search, UserRound, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { notifyWantedCaseRequest } from "@/lib/wanted-discord-notifications";
 import {
   formatRewardDisplay,
   getWantedAlertLabel,
@@ -21,6 +25,13 @@ const Wanted = () => {
   const [filter, setFilter] = useState<"all" | "wanted" | "missing">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [photoIndexes, setPhotoIndexes] = useState<Record<string, number>>({});
+  const [requesterId, setRequesterId] = useState<string | null>(null);
+  const [requestCase, setRequestCase] = useState<WantedCase | null>(null);
+  const [requestAction, setRequestAction] = useState<"edit" | "close" | "delete" | "other">("edit");
+  const [requestDetails, setRequestDetails] = useState("");
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [requestNotice, setRequestNotice] = useState("");
+  const [requestError, setRequestError] = useState("");
 
   useEffect(() => {
     if (!client) {
@@ -47,7 +58,73 @@ const Wanted = () => {
     return () => { active = false; };
   }, [client]);
 
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    void client.auth.getUser().then(async ({ data, error: authError }) => {
+      if (!active) return;
+      if (authError) {
+        setRequestError(`Přihlášení se nepodařilo ověřit: ${authError.message}`);
+        return;
+      }
+      if (!data.user) return;
+      const { data: canManageWanted, error: permissionError } = await client.rpc(
+        "has_web_permission",
+        { permission_name: "wanted" },
+      );
+      if (!active) return;
+      if (permissionError) {
+        setRequestError(`Oprávnění k žádostem se nepodařilo ověřit: ${permissionError.message}`);
+        return;
+      }
+      if (canManageWanted) setRequesterId(data.user.id);
+    }).catch((authError: unknown) => {
+      if (active) {
+        setRequestError(`Přihlášení se nepodařilo ověřit: ${authError instanceof Error ? authError.message : "Neznámá chyba"}`);
+      }
+    });
+    return () => { active = false; };
+  }, [client]);
+
   const visibleCases = filter === "all" ? cases : cases.filter((item) => item.case_type === filter);
+
+  const submitCaseRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!client || !requestCase || !requesterId) return;
+    setSubmittingRequest(true);
+    setRequestError("");
+    setRequestNotice("");
+
+    const { data, error: insertError } = await client
+      .from("wanted_case_requests")
+      .insert({
+        case_id: requestCase.id,
+        case_type: requestCase.case_type,
+        case_number: requestCase.case_number,
+        person_name: requestCase.person_name,
+        action: requestAction,
+        details: requestDetails.trim(),
+        requester_id: requesterId,
+      })
+      .select("id")
+      .single();
+    if (insertError) {
+      setRequestError(`Žádost se nepodařilo uložit: ${insertError.message}`);
+      setSubmittingRequest(false);
+      return;
+    }
+
+    const notificationError = await notifyWantedCaseRequest(client, data.id);
+    setRequestCase(null);
+    setRequestDetails("");
+    setRequestNotice(notificationError
+      ? "Žádost byla uložena, ale upozornění správci na Discord se nepodařilo odeslat."
+      : "Žádost byla odeslána správci.");
+    if (notificationError) {
+      setRequestError(`Žádost zůstala uložená. Discord: ${notificationError}`);
+    }
+    setSubmittingRequest(false);
+  };
 
   const toggleDetails = async (item: WantedCase) => {
     if (expandedId === item.id) {
@@ -216,6 +293,17 @@ const Wanted = () => {
                   <div className="rounded-md border border-sky-800/20 bg-sky-950/5 p-3 text-sm">
                     <strong>Informace / tip:</strong> {item.contact_information}
                   </div>
+                  {requesterId && (
+                    <Button type="button" variant="outline" className="w-full" onClick={() => {
+                      setRequestCase(item);
+                      setRequestAction("edit");
+                      setRequestDetails("");
+                      setRequestError("");
+                      setRequestNotice("");
+                    }}>
+                      Požádat o změnu případu
+                    </Button>
+                  )}
                   {!isExpanded && item.physical_description && (
                     <Button variant="ghost" className="h-auto p-0 text-sm" onClick={() => void toggleDetails(item)}>
                       Zobrazit úplný popis
@@ -241,6 +329,56 @@ const Wanted = () => {
           použijte oficiální tísňovou linku.
         </p>
       </aside>
+      {requestNotice && <p className="mx-auto mt-4 max-w-5xl text-sm text-primary" role="status">{requestNotice}</p>}
+      {requestError && <p className="mx-auto mt-2 max-w-5xl text-sm text-destructive" role="alert">{requestError}</p>}
+      <Dialog open={Boolean(requestCase)} onOpenChange={(open) => {
+        if (!open && !submittingRequest) setRequestCase(null);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Požádat o změnu případu</DialogTitle>
+            <DialogDescription>
+              Žádost k případu {requestCase?.case_number} · {requestCase?.person_name} odešleme správci na Discord.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(event) => void submitCaseRequest(event)}>
+            <div className="space-y-2">
+              <Label htmlFor="wanted-request-action">Požadovaná akce</Label>
+              <select
+                id="wanted-request-action"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={requestAction}
+                onChange={(event) => setRequestAction(event.target.value as typeof requestAction)}
+              >
+                <option value="edit">Úprava údajů</option>
+                <option value="close">Uzavření případu</option>
+                <option value="delete">Odstranění případu</option>
+                <option value="other">Jiné</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="wanted-request-details">Popis žádosti</Label>
+              <Textarea
+                id="wanted-request-details"
+                required
+                minLength={5}
+                maxLength={1500}
+                rows={5}
+                value={requestDetails}
+                onChange={(event) => setRequestDetails(event.target.value)}
+                placeholder="Co je potřeba upravit nebo proč případ uzavřít?"
+              />
+            </div>
+            {requestError && <p className="text-sm text-destructive" role="alert">{requestError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={submittingRequest} onClick={() => setRequestCase(null)}>Zrušit</Button>
+              <Button type="submit" disabled={submittingRequest}>
+                {submittingRequest ? "Odesílám…" : "Odeslat žádost"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 };

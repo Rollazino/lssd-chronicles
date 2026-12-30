@@ -25,7 +25,7 @@ where email = 'admin@example.com';
 
 Replace the example address with the administrator's email. The database creates contributor profiles automatically for invited users. Invite users from **Authentication → Users → Invite user**; invitation and password-reset links return to `/admin/activate` so they can set their own password. Public sign-up must remain disabled.
 
-Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`, `supabase/migrations/202612260007_wanted_alert_levels.sql`, `supabase/migrations/202612260008_discord_approval_notifications.sql`, `supabase/migrations/202612290001_public_web_push.sql`, `supabase/migrations/202612290002_public_web_push_service_grants.sql`, `supabase/migrations/202612290003_wanted_case_number_suggestion.sql`, and `supabase/migrations/202612290004_media_profile_nicknames.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, per-photo positioning and alert levels, aggregate public view counts, private notification deduplication, public push subscriptions, service-role access for publication verification, the next wanted-case-number suggestion, and editable account nicknames in the web permissions panel.
+Then run `supabase/migrations/202612260001_web_content_permissions.sql`, `supabase/migrations/202612260003_public_announcements_wanted.sql`, `supabase/migrations/202612260004_homepage_announcements_case_photos.sql`, `supabase/migrations/202612260005_wanted_case_review.sql`, `supabase/migrations/202612260006_wanted_photo_focus_and_legacy_article_views.sql`, `supabase/migrations/202612260007_wanted_alert_levels.sql`, `supabase/migrations/202612260008_discord_approval_notifications.sql`, `supabase/migrations/202612290001_public_web_push.sql`, `supabase/migrations/202612290002_public_web_push_service_grants.sql`, `supabase/migrations/202612290003_wanted_case_number_suggestion.sql`, `supabase/migrations/202612290004_media_profile_nicknames.sql`, and `supabase/migrations/202612300001_wanted_case_requests_and_discord.sql`. They add shared web permissions, approval workflows, homepage announcements (separate from Media), wanted/missing-person notices with photo galleries, per-photo positioning and alert levels, aggregate public view counts, private notification deduplication, public push subscriptions, service-role access for publication verification, the next wanted-case-number suggestion, editable account nicknames, private requests to change wanted cases, and deduplication for the two new Discord notifications.
 
 ## Discord approval notifications
 
@@ -42,6 +42,25 @@ supabase functions deploy notify-approval --project-ref YOUR_PROJECT_REF
 `SITE_URL` is optional and makes the Discord notification link to `/admin`. Supabase supplies the function's Supabase URL and keys. The function verifies the signed-in submitter, confirms the submitted record is still pending and belongs to them, and only then sends the notification. Wanted-person notifications include the case number but not the person's name or contact details. If delivery fails, the submission remains saved and the admin panel displays an error so the Discord setup or delivery can be checked.
 
 Approval notifications explicitly mention the Discord user ID configured as `discordMentionUserId` in `supabase/functions/notify-approval/index.ts`. To change the mentioned user, update that ID and redeploy the function; `allowed_mentions` is restricted to that user.
+
+## Wanted-case Discord notifications
+
+Members with the **Hledané osoby** permission see **Požádat o změnu případu** on published cases. They can request edits, closure, removal, or another action and include an explanation. The request is saved in a private table visible only to its requester and administrators, then sent to the administrator's Discord channel. It does not modify or remove the public case. Configure a separate webhook for that channel:
+
+```sh
+supabase secrets set --project-ref YOUR_PROJECT_REF DISCORD_WANTED_REQUEST_WEBHOOK_URL="https://discord.com/api/webhooks/..."
+supabase functions deploy notify-wanted-request --project-ref YOUR_PROJECT_REF
+```
+
+When an administrator first publishes a wanted or missing-person case (or republishes a resolved case), a separate Discord channel can receive its type, name, case number, alert level, short summary, and a link to the public list. Configure a webhook for the LSSD members' channel:
+
+```sh
+supabase secrets set --project-ref YOUR_PROJECT_REF DISCORD_WANTED_PUBLICATION_WEBHOOK_URL="https://discord.com/api/webhooks/..."
+supabase secrets set --project-ref YOUR_PROJECT_REF SITE_URL="https://YOUR-DOMAIN"
+supabase functions deploy notify-wanted-publication --project-ref YOUR_PROJECT_REF
+```
+
+The two webhook URLs should be different if requests should go to administrators and publication notices to members. Both functions validate the signed-in user's database permissions and only notify for a recent, matching request or publication. Discord webhook URLs remain Supabase secrets and are never exposed in the browser. A failed delivery is reported in the website; the saved request or published case remains intact.
 
 ## Public web push notifications
 

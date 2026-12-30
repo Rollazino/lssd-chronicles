@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { notifyApproval } from "@/lib/approval-notifications";
 import { notifyPublicPush } from "@/lib/public-web-push";
+import { notifyWantedPublication } from "@/lib/wanted-discord-notifications";
 import { Eye, X } from "lucide-react";
 import {
   formatRewardDisplay,
@@ -260,10 +261,16 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     resetForm();
     await loadCases();
     if (shouldNotify) {
-      const notificationError = await notifyPublicPush(client, "wanted", result.data.id);
-      if (notificationError) {
-        setError(`Případ byl zveřejněn, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
-      }
+      const notificationErrors = await Promise.all([
+        notifyPublicPush(client, "wanted", result.data.id),
+        notifyWantedPublication(client, result.data.id),
+      ]);
+      const messages = notificationErrors.flatMap((notificationError, index) => notificationError
+        ? [index === 0
+          ? `Push oznámení se nepodařilo odeslat: ${notificationError}`
+          : `Oznámení na Discord se nepodařilo odeslat: ${notificationError}`]
+        : []);
+      if (messages.length) setError(`Případ byl zveřejněn, ale ${messages.join(" ")}`);
     }
     if (status === "pending") {
       const notificationError = await notifyApproval(client, "wanted", result.data.id);
@@ -293,10 +300,16 @@ const WantedAdmin = ({ client, userId, isAdmin }: WantedAdminProps) => {
     setNotice(`Případ „${item.case_number}“: ${statusLabels[status].toLowerCase()}.`);
     await loadCases();
     if (status === "published" && item.status !== "published") {
-      const notificationError = await notifyPublicPush(client, "wanted", item.id);
-      if (notificationError) {
-        setError(`Případ byl zveřejněn, ale push oznámení se nepodařilo odeslat: ${notificationError}`);
-      }
+      const notificationErrors = await Promise.all([
+        notifyPublicPush(client, "wanted", item.id),
+        notifyWantedPublication(client, item.id),
+      ]);
+      const messages = notificationErrors.flatMap((notificationError, index) => notificationError
+        ? [index === 0
+          ? `Push oznámení se nepodařilo odeslat: ${notificationError}`
+          : `Oznámení na Discord se nepodařilo odeslat: ${notificationError}`]
+        : []);
+      if (messages.length) setError(`Případ byl zveřejněn, ale ${messages.join(" ")}`);
     }
   };
 
