@@ -4,9 +4,9 @@ import { Medal, Calendar } from "lucide-react";
 import { useLocalization } from "@/lib/localization-context";
 import type { Language } from "@/lib/languages";
 import { useEffect, useState } from "react";
-import { defaultEndOfWatchStaff } from "@/lib/default-site-content";
+import { defaultCommandStaff, defaultEndOfWatchStaff, defaultSupervisorStaff } from "@/lib/default-site-content";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { isEndOfWatchContent, type EndOfWatchContent } from "@/lib/site-content";
+import { isCommandContent, isEndOfWatchContent, type CommandContent, type EndOfWatchContent } from "@/lib/site-content";
 import { formatExperience } from "@/lib/experience";
 import { normalizeRankName } from "@/lib/ranks";
 
@@ -22,6 +22,10 @@ const formatDate = (dateStr: string, language: Language) => {
 const EndOfWatch = () => {
   const { language, t } = useLocalization();
   const [content, setContent] = useState<EndOfWatchContent>({ officers: defaultEndOfWatchStaff });
+  const [commandContent, setCommandContent] = useState<CommandContent>({
+    commandStaff: defaultCommandStaff,
+    supervisorStaff: defaultSupervisorStaff,
+  });
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -32,20 +36,27 @@ const EndOfWatch = () => {
     let active = true;
     client
       .from("site_content")
-      .select("content")
-      .eq("section", "endofwatch")
-      .maybeSingle()
+      .select("section, content")
+      .in("section", ["command", "endofwatch"])
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
           setLoadError(`Aktualizovaný obsah End of Watch se nepodařilo načíst: ${error.message}`);
           return;
         }
-        if (data) {
-          if (isEndOfWatchContent(data.content)) {
-            setContent(data.content);
-          } else {
-            setLoadError("Uložený obsah End of Watch má neplatný formát.");
+        for (const sectionContent of data ?? []) {
+          if (sectionContent.section === "endofwatch") {
+            if (isEndOfWatchContent(sectionContent.content)) {
+              setContent(sectionContent.content);
+            } else {
+              setLoadError("Uložený obsah End of Watch má neplatný formát.");
+            }
+          } else if (sectionContent.section === "command") {
+            if (isCommandContent(sectionContent.content)) {
+              setCommandContent(sectionContent.content);
+            } else {
+              setLoadError("Uložený obsah Commandu má neplatný formát.");
+            }
           }
         }
       });
@@ -55,7 +66,19 @@ const EndOfWatch = () => {
     };
   }, []);
 
-  const deceasedStaff = content.officers;
+  const promotedOfficers = [...commandContent.commandStaff, ...commandContent.supervisorStaff]
+    .filter((officer) => officer.status === "dead" && officer.endOfWatch)
+    .map((officer) => ({
+      ...officer,
+      status: "dead" as const,
+      dateOfDeath: "",
+      memorialQuote: officer.endOfWatch?.memorialQuote ?? "",
+    }));
+  const promotedNames = new Set(promotedOfficers.map((officer) => officer.name));
+  const deceasedStaff = [
+    ...content.officers.filter((officer) => !promotedNames.has(officer.name)),
+    ...promotedOfficers,
+  ];
 
   return (
     <div className="bg-background">
@@ -120,9 +143,11 @@ const EndOfWatch = () => {
                       <CardDescription className="text-lg font-medium text-gray-300">
                         {normalizeRankName(officer.title)}
                       </CardDescription>
-                      <div className="mt-2 text-sm text-gray-400 font-semibold">
-                        EOW: {formatDate(officer.dateOfDeath, language)}
-                      </div>
+                      {officer.dateOfDeath && (
+                        <div className="mt-2 text-sm text-gray-400 font-semibold">
+                          EOW: {formatDate(officer.dateOfDeath, language)}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </CardHeader>

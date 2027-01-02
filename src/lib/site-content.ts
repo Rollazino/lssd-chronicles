@@ -6,6 +6,9 @@ export type CommandOfficer = {
   description: string;
   achievements: string[];
   status: "alive" | "dead";
+  endOfWatch?: {
+    memorialQuote: string;
+  };
 };
 
 export type CommandContent = {
@@ -46,7 +49,16 @@ const isCommandOfficer = (value: unknown): value is CommandOfficer =>
   && value.image.trim().length > 0
   && typeof value.description === "string"
   && isStringArray(value.achievements)
-  && (value.status === "alive" || value.status === "dead");
+  && (value.status === "alive" || value.status === "dead")
+  && (
+    value.endOfWatch === undefined
+    || (
+      value.status === "dead"
+      &&
+      isRecord(value.endOfWatch)
+      && typeof value.endOfWatch.memorialQuote === "string"
+    )
+  );
 
 const isEndOfWatchOfficer = (value: unknown): value is EndOfWatchOfficer =>
   isRecord(value)

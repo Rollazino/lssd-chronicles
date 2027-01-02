@@ -95,7 +95,7 @@ const Command = () => {
             Command Staff
           </h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {sortByRankDescending(commandStaff).map((officer, index) => {
+            {sortByRankDescending(commandStaff).filter((officer) => !(officer.status === "dead" && officer.endOfWatch)).map((officer, index) => {
               const isDead = officer.status === "dead";
               return (
                 <Card
@@ -186,7 +186,7 @@ const Command = () => {
             Supervisor Staff
           </h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {sortByRankDescending(supervisorStaff).map((officer, index) => {
+            {sortByRankDescending(supervisorStaff).filter((officer) => !(officer.status === "dead" && officer.endOfWatch)).map((officer, index) => {
               const isDead = officer.status === "dead";
               return (
                 <Card

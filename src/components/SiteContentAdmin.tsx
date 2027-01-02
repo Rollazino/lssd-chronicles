@@ -585,11 +585,49 @@ const SiteContentAdmin = ({ client, userId, section, canEdit, isAdmin }: SiteCon
                           <Textarea value={selectedCommandOfficer.achievements.join("\n")} onChange={(event) => updateCommandOfficer({ achievements: event.target.value.split("\n").filter((item) => item.trim()) })} rows={6} />
                         </ContentField>
                         <ContentField label="Stav profilu">
-                          <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={selectedCommandOfficer.status} onChange={(event) => updateCommandOfficer({ status: event.target.value as CommandOfficer["status"] })}>
+                          <select
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={selectedCommandOfficer.status}
+                            onChange={(event) => {
+                              const status = event.target.value as CommandOfficer["status"];
+                              updateCommandOfficer({
+                                status,
+                                ...(status === "alive" ? { endOfWatch: undefined } : {}),
+                              });
+                            }}
+                          >
                             <option value="alive">Aktivní</option>
                             <option value="dead">Zesnulý / RIP</option>
                           </select>
                         </ContentField>
+                        {selectedCommandOfficer.status === "dead" && (
+                          <div className="space-y-3">
+                            <label className="flex items-center gap-2 text-sm font-medium">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(selectedCommandOfficer.endOfWatch)}
+                                onChange={(event) => updateCommandOfficer({
+                                  endOfWatch: event.target.checked
+                                    ? { memorialQuote: selectedCommandOfficer.endOfWatch?.memorialQuote ?? "" }
+                                    : undefined,
+                                })}
+                              />
+                              Přesunout na stránku End of Watch
+                            </label>
+                            {selectedCommandOfficer.endOfWatch && (
+                              <ContentField label="Vzpomínkový popisek">
+                                <Textarea
+                                  value={selectedCommandOfficer.endOfWatch.memorialQuote}
+                                  onChange={(event) => updateCommandOfficer({
+                                    endOfWatch: { memorialQuote: event.target.value },
+                                  })}
+                                  rows={4}
+                                  maxLength={1200}
+                                />
+                              </ContentField>
+                            )}
+                          </div>
+                        )}
                         <div className="flex items-end">
                           <Button type="button" variant="destructive" onClick={removeSelectedCommandOfficer}>Odebrat kartu z návrhu</Button>
                         </div>
